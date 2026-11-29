@@ -2373,6 +2373,17 @@
               }
             ],
             "title": "Eliminated Round"
+          },
+          "total_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Rounds"
           }
         },
         "type": "object",
@@ -2715,6 +2726,17 @@
               }
             ],
             "title": "Eliminated Round"
+          },
+          "total_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Rounds"
           }
         },
         "type": "object",

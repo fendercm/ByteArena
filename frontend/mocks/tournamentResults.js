@@ -16,6 +16,10 @@ export const registrationRows = [
 ];
 
 export function getTournamentResult(tournament, teamId) {
+  const rounds = matches
+    .filter((match) => match.tournament_id === tournament.id)
+    .map((match) => match.round);
+  const total_rounds = rounds.length ? Math.max(...rounds) : null;
   const teamMatches = matches.filter(
     (match) =>
       match.tournament_id === tournament.id &&
@@ -25,17 +29,17 @@ export function getTournamentResult(tournament, teamId) {
     (match) =>
       match.status === "finished" && match.winner_id !== null && match.winner_id !== teamId,
   );
-  if (loss) return { result: "eliminated", eliminated_round: loss.round };
+  if (loss) return { result: "eliminated", eliminated_round: loss.round, total_rounds };
   if (tournament.status === "finished") {
     const final = matches
       .filter((match) => match.tournament_id === tournament.id)
       .sort((a, b) => b.round - a.round)[0];
     if (final?.status === "finished" && final.winner_id === teamId) {
-      return { result: "champion", eliminated_round: null };
+      return { result: "champion", eliminated_round: null, total_rounds };
     }
   }
   if (tournament.status === "running" && teamMatches.length) {
-    return { result: "running", eliminated_round: null };
+    return { result: "running", eliminated_round: null, total_rounds };
   }
-  return { result: null, eliminated_round: null };
+  return { result: null, eliminated_round: null, total_rounds };
 }

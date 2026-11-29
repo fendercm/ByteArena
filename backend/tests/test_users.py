@@ -155,6 +155,7 @@ def test_get_user_profile_returns_database_data(client, db, user) -> None:
             "title": "Autumn Championship",
             "result": None,
             "eliminated_round": None,
+            "total_rounds": None,
         }
     ]
 

@@ -126,6 +126,7 @@ def get_user_profile(user_id: int, db: DbSession) -> UserProfileOut:
                 title=tournament.title,
                 result=(outcome := get_tournament_result(db, tournament, team_id)).result,
                 eliminated_round=outcome.eliminated_round,
+                total_rounds=outcome.total_rounds,
             )
             for tournament, team_id in tournaments_by_id.values()
         ],

@@ -20,7 +20,8 @@ function ResultBadge({ tournament }) {
       </span>
     );
   if (kind === "playing") return <span className="badge badge-running">{text}</span>;
-  if (kind === "eliminated") return <span className="result-badge">{text}</span>;
+  if (kind === "eliminated" || kind === "finalist")
+    return <span className="result-badge">{text}</span>;
   return null;
 }
 

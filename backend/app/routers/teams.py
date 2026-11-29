@@ -198,6 +198,7 @@ def get_team(team_id: int, db: DbSession) -> TeamProfile:
                 application_status=registration.status,
                 result=outcome.result,
                 eliminated_round=outcome.eliminated_round,
+                total_rounds=outcome.total_rounds,
             )
         )
 

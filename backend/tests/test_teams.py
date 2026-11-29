@@ -112,6 +112,7 @@ def test_get_team_returns_captain_members_and_tournaments(client, db, user) -> N
             "application_status": "approved",
             "result": None,
             "eliminated_round": None,
+            "total_rounds": None,
         }
     ]
 
@@ -190,6 +191,7 @@ def test_team_profile_reports_round_of_elimination(client, db, user) -> None:
     result = client.get(f"/teams/{team.id}").json()["tournaments"][0]
     assert result["result"] == "eliminated"
     assert result["eliminated_round"] == 2
+    assert result["total_rounds"] == 2  # фронт напишет «Выбыли в финале»
 
 
 @pytest.mark.parametrize("application_status", ["pending", "rejected"])

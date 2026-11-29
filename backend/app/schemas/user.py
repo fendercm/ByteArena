@@ -18,6 +18,7 @@ class TournamentProfileOut(BaseModel):
     title: str
     result: Literal["champion", "eliminated", "running"] | None = None
     eliminated_round: int | None = None
+    total_rounds: int | None = None  # раундов в сетке турнира; null — сетки нет
 
 
 class UserProfileOut(BaseModel):
