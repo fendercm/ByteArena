@@ -6,6 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import FormAside from "@/components/FormAside";
 import { LoginRequired } from "@/components/PageMessage";
 import RosterField, { PlayerAvatar } from "@/components/RosterField";
+import TeamAvatar from "@/components/TeamAvatar";
 import { api } from "@/lib/api";
 import { shortDate } from "@/lib/dates";
 import { gameInfo } from "@/lib/games";
@@ -53,7 +54,10 @@ export default function TournamentRegisterPage({ params }) {
   const [error, setError] = useState(null);
   const [tournament, setTournament] = useState(null);
   const [pending, setPending] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null); // название команды, от которой ушла заявка
+  // свои команды (где я капитан): null — ещё грузим; choice — id выбранной или "new"
+  const [myTeams, setMyTeams] = useState(null);
+  const [choice, setChoice] = useState("new");
   const inFlight = useRef(false);
   const createdTeam = useRef(null);
   const tournamentId = id;
@@ -68,6 +72,23 @@ export default function TournamentRegisterPage({ params }) {
     );
     return () => controller.abort();
   }, [tournamentId]);
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    api.getMyTeams(controller.signal).then(
+      (data) => {
+        if (controller.signal.aborted) return;
+        setMyTeams(data.items);
+        // по умолчанию — заявка от уже собранной команды, если она есть
+        if (data.items.length) setChoice(data.items[0].id);
+      },
+      () => !controller.signal.aborted && setMyTeams([]),
+    );
+    return () => controller.abort();
+  }, [user]);
+
+  const existing = choice === "new" ? null : myTeams?.find((team) => team.id === choice);
 
   // Отказ при отправке: регистрацию закрыли или места заняли, пока заполняли форму
   function refusal(message) {
@@ -90,6 +111,10 @@ export default function TournamentRegisterPage({ params }) {
     event.preventDefault();
     if (inFlight.current || !user) return;
     setError(null);
+    if (existing) {
+      await applyWithExisting(existing);
+      return;
+    }
     const cleanName = name.trim();
     const nextErrors = validate(cleanName, members, user);
     setErrors(nextErrors);
@@ -128,7 +153,37 @@ export default function TournamentRegisterPage({ params }) {
         createdTeam.current = { key, id: team.id };
       }
       await api.registerTeam(tournamentId, createdTeam.current.id);
-      setSubmitted(true);
+      setSubmitted(cleanName);
+    } catch (failure) {
+      setError(
+        failure.status
+          ? refusal(failure.message)
+          : { title: "Нет связи", text: "Не удалось отправить заявку. Попробуйте снова." },
+      );
+      if (failure.status === 401) refresh();
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  // Заявка от уже собранной команды: состав не вводится заново
+  async function applyWithExisting(team) {
+    inFlight.current = true;
+    setPending(true);
+    try {
+      const current = await api.getTournament(tournamentId);
+      if (current.status !== "registration") {
+        setError(refusal("Регистрация закрыта"));
+        return;
+      }
+      if (current.teams_count >= current.max_teams) {
+        setError(refusal("Мест нет"));
+        return;
+      }
+      await api.registerTeam(tournamentId, team.id);
+      createdTeam.current = { key: null, id: team.id };
+      setSubmitted(team.name);
     } catch (failure) {
       setError(
         failure.status
@@ -200,8 +255,8 @@ export default function TournamentRegisterPage({ params }) {
         <div className="empty-state">
           <h1 className="empty-title">Заявка отправлена</h1>
           <p>
-            {name.trim()} ждут решения организатора{tournament ? ` ${tournament.title}` : ""}.
-            Статус будет на странице турнира и в профиле команды.
+            {submitted} ждут решения организатора{tournament ? ` ${tournament.title}` : ""}. Статус
+            будет на странице турнира и в профиле команды.
           </p>
           <div className="empty-state-actions">
             <Link className="button" href={back}>
@@ -229,51 +284,103 @@ export default function TournamentRegisterPage({ params }) {
         <form className="panel tournament-form" onSubmit={submit} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>
             <legend className="sr-only">Данные команды</legend>
-            <div className="field">
-              <label htmlFor="name">Название команды</label>
-              <input
-                id="name"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setErrors((current) => ({ ...current, name: undefined }));
-                }}
-                required
-                placeholder="Night Wolves"
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? "name-error" : "name-hint"}
-              />
-              {errors.name ? (
-                <p className="field-error" id="name-error">
-                  {errors.name}
-                </p>
-              ) : (
-                <p className="field-hint" id="name-hint">
-                  Название — от 2 до 32 символов
-                </p>
-              )}
-            </div>
-            <div className="roster-group">
-              <h2 className="roster-group-title">Основной состав</h2>
-              <p className="muted">Введите 2 первые буквы ника — подскажем игроков с сайта</p>
-              <div className="field">
-                <span className="field-label">Капитан</span>
-                <div className="roster-input is-static">
-                  <PlayerAvatar player={user} />
-                  <strong>{user.nickname}</strong>
-                  <span className="roster-status is-online">это вы</span>
+            {myTeams?.length > 0 && (
+              <fieldset className="choice-field">
+                <legend>От какой команды заявка</legend>
+                <div className="team-choices">
+                  {myTeams.map((team) => (
+                    <label
+                      key={team.id}
+                      className={`team-choice${choice === team.id ? " is-checked" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="team-choice"
+                        checked={choice === team.id}
+                        onChange={() => {
+                          setChoice(team.id);
+                          setError(null);
+                        }}
+                      />
+                      <TeamAvatar name={team.name} accent={choice === team.id} />
+                      <span className="team-choice-text">
+                        <strong>{team.name}</strong>
+                        <span className="muted">
+                          {team.members.map((member) => member.nickname).join(", ")}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                  <label className={`team-choice${choice === "new" ? " is-checked" : ""}`}>
+                    <input
+                      type="radio"
+                      name="team-choice"
+                      checked={choice === "new"}
+                      onChange={() => {
+                        setChoice("new");
+                        setError(null);
+                      }}
+                    />
+                    <span className="avatar avatar-md avatar-dashed" aria-hidden="true">
+                      +
+                    </span>
+                    <span className="team-choice-text">
+                      <strong>Новая команда</strong>
+                      <span className="muted">Собрать другой состав</span>
+                    </span>
+                  </label>
                 </div>
-              </div>
-              <div className="form-row">{slots.slice(0, 4).map(renderMember)}</div>
-            </div>
-            <div className="roster-group">
-              <h2 className="roster-group-title">
-                Запасные <span className="muted">· необязательно</span>
-              </h2>
-              <div className="form-row">
-                {slots.slice(4).map((slot, index) => renderMember(slot, index + 4))}
-              </div>
-            </div>
+              </fieldset>
+            )}
+            {!existing && (
+              <>
+                <div className="field">
+                  <label htmlFor="name">Название команды</label>
+                  <input
+                    id="name"
+                    value={name}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setErrors((current) => ({ ...current, name: undefined }));
+                    }}
+                    required
+                    placeholder="Night Wolves"
+                    aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? "name-error" : "name-hint"}
+                  />
+                  {errors.name ? (
+                    <p className="field-error" id="name-error">
+                      {errors.name}
+                    </p>
+                  ) : (
+                    <p className="field-hint" id="name-hint">
+                      Название — от 2 до 32 символов
+                    </p>
+                  )}
+                </div>
+                <div className="roster-group">
+                  <h2 className="roster-group-title">Основной состав</h2>
+                  <p className="muted">Введите 2 первые буквы ника — подскажем игроков с сайта</p>
+                  <div className="field">
+                    <span className="field-label">Капитан</span>
+                    <div className="roster-input is-static">
+                      <PlayerAvatar player={user} />
+                      <strong>{user.nickname}</strong>
+                      <span className="roster-status is-online">это вы</span>
+                    </div>
+                  </div>
+                  <div className="form-row">{slots.slice(0, 4).map(renderMember)}</div>
+                </div>
+                <div className="roster-group">
+                  <h2 className="roster-group-title">
+                    Запасные <span className="muted">· необязательно</span>
+                  </h2>
+                  <div className="form-row">
+                    {slots.slice(4).map((slot, index) => renderMember(slot, index + 4))}
+                  </div>
+                </div>
+              </>
+            )}
           </fieldset>
           {error && (
             <div className="notice notice-error" role="alert">
@@ -288,7 +395,11 @@ export default function TournamentRegisterPage({ params }) {
             </div>
           )}
           <div className="form-actions">
-            <span className="muted">5 основных и до 2 запасных</span>
+            <span className="muted">
+              {existing
+                ? `Заявка от ${existing.name} с текущим составом`
+                : "5 основных и до 2 запасных"}
+            </span>
             <button className="button button-large" type="submit" disabled={pending}>
               {pending ? "Отправляем…" : "Подать заявку"}
             </button>

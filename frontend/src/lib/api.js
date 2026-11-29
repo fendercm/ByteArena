@@ -53,6 +53,8 @@ export const api = {
   searchUsers: (query, signal) =>
     request(`/users/search?${new URLSearchParams({ q: query })}`, { signal }),
   createTeam: (data) => request("/teams", { method: "POST", body: JSON.stringify(data) }),
+  // команды, где вошедший — капитан: заявку можно подать от уже собранной команды
+  getMyTeams: (signal) => request("/me/teams", { signal, cache: "no-store" }),
   registerTeam: (tournamentId, teamId) =>
     request(`/tournaments/${encodeURIComponent(tournamentId)}/registrations`, {
       method: "POST",

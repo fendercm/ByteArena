@@ -830,6 +830,66 @@
         }
       }
     },
+    "/me/teams": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read My Teams",
+        "description": "Команды, где вошедший — капитан, с составами. Нужны форме заявки: можно подать\nзаявку от уже собранной команды, а не создавать новую на каждый турнир.",
+        "operationId": "read_my_teams_me_teams_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTeamsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/{user_id}": {
       "get": {
         "tags": [
@@ -1956,6 +2016,28 @@
           "role"
         ],
         "title": "MemberIn"
+      },
+      "MyTeamsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "MyTeamsOut",
+        "description": "Команды, где вошедший игрок — капитан: от их имени он может подать заявку."
       },
       "RegistrationAdminList": {
         "properties": {

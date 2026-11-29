@@ -96,6 +96,13 @@ class TournamentTeamsOut(BaseModel):
     total: int
 
 
+class MyTeamsOut(BaseModel):
+    """Команды, где вошедший игрок — капитан: от их имени он может подать заявку."""
+
+    items: list[TeamOut]
+    total: int
+
+
 class RegistrationCreate(BaseModel):
     team_id: int
 
