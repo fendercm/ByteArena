@@ -40,3 +40,64 @@ export function roundName(round, totalRounds) {
   if (toFinal === 1) return "Полуфинал";
   return `1/${2 ** toFinal} финала`;
 }
+
+// «в 1/4 финала», «в полуфинале», «в финале» — для подписей вида «Играют в полуфинале»
+function inRound(round, totalRounds) {
+  const toFinal = totalRounds - round;
+  if (toFinal <= 0) return "в финале";
+  if (toFinal === 1) return "в полуфинале";
+  return `в 1/${2 ** toFinal} финала`;
+}
+
+const lastRound = (matches) => Math.max(...matches.map((match) => match.round));
+const hasTeam = (match, teamId) => match.team1_id === teamId || match.team2_id === teamId;
+
+// Где команда в сетке: { kind, round, label } или null, если команды в сетке нет.
+// kind: "champion" — выиграла финал, "finalist" — проиграла финал,
+// "eliminated" — выбыла раньше, "playing" — ещё играет (round — её текущий раунд).
+export function teamStatus(teamId, matches) {
+  const own = matches.filter((match) => hasTeam(match, teamId));
+  if (!own.length) return null;
+  const total = lastRound(matches);
+
+  const lost = own.find(
+    (match) => match.status === "finished" && match.winner_id != null && match.winner_id !== teamId,
+  );
+  if (lost) {
+    if (lost.round === total) return { kind: "finalist", round: lost.round, label: "Финалист" };
+    return {
+      kind: "eliminated",
+      round: lost.round,
+      label: `Выбыли ${inRound(lost.round, total)}`,
+    };
+  }
+
+  const final = own.find((match) => match.round === total);
+  if (final?.status === "finished" && final.winner_id === teamId) {
+    return { kind: "champion", round: total, label: "Чемпион" };
+  }
+
+  // победитель сразу встаёт в следующий матч, поэтому текущий — самый ранний несыгранный
+  const current = own
+    .filter((match) => match.status !== "finished")
+    .sort((a, b) => a.round - b.round)[0];
+  if (!current) return null;
+  return {
+    kind: "playing",
+    round: current.round,
+    label: `Играют ${inRound(current.round, total)}`,
+  };
+}
+
+// Текущая стадия турнира: { round, label } или null, пока сетки нет.
+// Стадия — самый ранний раунд, где остались несыгранные матчи.
+export function tournamentStage(tournament) {
+  const { matches = [] } = tournament;
+  if (!matches.length) return null;
+  const total = lastRound(matches);
+  if (tournament.status === "finished") return { round: total, label: "Турнир завершён" };
+  const open = matches.filter((match) => match.status !== "finished");
+  if (!open.length) return { round: total, label: "Турнир завершён" };
+  const round = Math.min(...open.map((match) => match.round));
+  return { round, label: roundName(round, total) };
+}

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const source = await readFile(new URL("../src/lib/bracket.js", import.meta.url), "utf8");
-const { emptySlotLabel, getChampion, roundName } = await import(
+const { emptySlotLabel, getChampion, roundName, teamStatus, tournamentStage } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
 );
 
@@ -71,4 +71,95 @@ test("round names count from the final", () => {
   // 4 команды: полуфинал и финал; 2 команды: сразу финал
   assert.deepEqual([roundName(1, 2), roundName(2, 2)], ["Полуфинал", "Финал"]);
   assert.equal(roundName(1, 1), "Финал");
+});
+
+// Сетка на 4 команды (id 1–4): полуфиналы 1.1 и 1.2, финал 2.1
+const semis = (overrides = {}) =>
+  [
+    {
+      id: 11,
+      round: 1,
+      position: 1,
+      team1_id: 1,
+      team2_id: 2,
+      winner_id: null,
+      status: "scheduled",
+    },
+    {
+      id: 12,
+      round: 1,
+      position: 2,
+      team1_id: 3,
+      team2_id: 4,
+      winner_id: null,
+      status: "scheduled",
+    },
+    {
+      id: 21,
+      round: 2,
+      position: 1,
+      team1_id: null,
+      team2_id: null,
+      winner_id: null,
+      status: "scheduled",
+    },
+  ].map((match) => ({ ...match, ...overrides[match.id] }));
+
+test("team status follows the team through the bracket", () => {
+  let matches = semis();
+  assert.equal(teamStatus(1, matches).label, "Играют в полуфинале");
+  assert.equal(teamStatus(99, matches), null);
+
+  matches = semis({
+    11: { winner_id: 1, status: "finished" },
+    21: { team1_id: 1 },
+  });
+  assert.deepEqual(teamStatus(1, matches), { kind: "playing", round: 2, label: "Играют в финале" });
+  assert.deepEqual(teamStatus(2, matches), {
+    kind: "eliminated",
+    round: 1,
+    label: "Выбыли в полуфинале",
+  });
+
+  matches = semis({
+    11: { winner_id: 1, status: "finished" },
+    12: { winner_id: 4, status: "finished" },
+    21: { team1_id: 1, team2_id: 4, winner_id: 4, status: "finished" },
+  });
+  assert.equal(teamStatus(4, matches).kind, "champion");
+  assert.equal(teamStatus(1, matches).label, "Финалист");
+});
+
+test("elimination round is named from the final in bigger brackets", () => {
+  const matches = [
+    { round: 1, team1_id: 1, team2_id: 2, winner_id: 2, status: "finished" },
+    { round: 2, team1_id: 2, team2_id: null, winner_id: null, status: "scheduled" },
+    { round: 3, team1_id: null, team2_id: null, winner_id: null, status: "scheduled" },
+  ];
+  assert.equal(teamStatus(1, matches).label, "Выбыли в 1/4 финала");
+});
+
+test("bye winner is already playing in the second round", () => {
+  const matches = [
+    { round: 1, team1_id: 5, team2_id: null, winner_id: 5, status: "finished" },
+    { round: 2, team1_id: 5, team2_id: null, winner_id: null, status: "scheduled" },
+  ];
+  assert.equal(teamStatus(5, matches).label, "Играют в финале");
+});
+
+test("tournament stage is the earliest round with unplayed matches", () => {
+  assert.equal(tournamentStage({ status: "registration", matches: [] }), null);
+  assert.deepEqual(tournamentStage({ status: "running", matches: semis() }), {
+    round: 1,
+    label: "Полуфинал",
+  });
+  const finalLeft = semis({
+    11: { winner_id: 1, status: "finished" },
+    12: { winner_id: 4, status: "finished" },
+  });
+  assert.equal(tournamentStage({ status: "running", matches: finalLeft }).label, "Финал");
+  assert.equal(
+    tournamentStage({ status: "finished", matches: finalLeft }).label,
+    "Турнир завершён",
+  );
 });
