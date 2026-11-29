@@ -1,71 +1,57 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import TeamAvatar from "@/components/TeamAvatar";
+import { teamStatus } from "@/lib/bracket";
 
-export default function TournamentTeams({ tournament }) {
-  const confirmed = tournament.teams.filter((team) => team.status === "approved");
-  const [rosters, setRosters] = useState(null);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const tournamentId = tournament.id;
-  const hasTeams = confirmed.length > 0;
+const order = { champion: 0, playing: 1, finalist: 2, eliminated: 3 };
 
-  useEffect(() => {
-    if (!hasTeams) return;
-    const controller = new AbortController();
-    api.getTournamentTeams(tournamentId, controller.signal).then(
-      ({ items }) => {
-        if (!controller.signal.aborted) setRosters(items);
-      },
-      () => {
-        if (!controller.signal.aborted) setError(true);
-      },
+// Подтверждённые команды турнира. После запуска у каждой видно, где она в сетке
+export default function TournamentTeams({ tournament, myTeamId }) {
+  const confirmed = tournament.teams
+    .filter((team) => team.status === "approved")
+    .map((team) => ({ ...team, place: teamStatus(team.id, tournament.matches) }))
+    .sort(
+      (a, b) =>
+        (order[a.place?.kind] ?? 9) - (order[b.place?.kind] ?? 9) ||
+        (b.place?.round ?? 0) - (a.place?.round ?? 0) ||
+        a.name.localeCompare(b.name),
     );
-    return () => controller.abort();
-  }, [attempt, hasTeams, tournamentId]);
 
   return (
-    <section aria-labelledby="confirmed-teams">
-      <h2 id="confirmed-teams">Подтверждённые команды</h2>
-      {error ? (
-        <>
-          <p className="error-message" role="alert">
-            Не удалось загрузить команды.
-          </p>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => {
-              setError(false);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Повторить
-          </button>
-        </>
-      ) : hasTeams && !rosters ? (
-        <p role="status">Загружаем составы…</p>
-      ) : null}
-      {!hasTeams ? (
-        <p className="muted">Подтверждённых команд пока нет.</p>
-      ) : (
-        <ul className="confirmed-teams">
+    <section className="panel teams-panel" aria-labelledby="confirmed-teams">
+      <div className="panel-heading">
+        <h2 id="confirmed-teams">Команды</h2>
+        <span className="muted">
+          {confirmed.length} из {tournament.max_teams}
+        </span>
+      </div>
+      {confirmed.length ? (
+        <ul className="team-grid">
           {confirmed.map((team) => {
-            const roster = rosters?.find((item) => item.id === team.id && item.name === team.name);
+            const mine = team.id === myTeamId;
+            const note = [mine && "Ваша команда", team.place?.label]
+              .filter(Boolean)
+              .join(" · ")
+              .replace(/· Играют/, "· играют")
+              .replace(/· Выбыли/, "· выбыли");
             return (
               <li key={team.id}>
-                <Link href={`/teams/${team.id}`}>{team.name}</Link>
-                {roster && (
-                  <p className="muted">
-                    {roster.members.map((member) => member.nickname).join(", ")}
-                  </p>
-                )}
+                <Link href={`/teams/${team.id}`} className={`team-tile${mine ? " is-mine" : ""}`}>
+                  <TeamAvatar name={team.name} accent={mine || team.place?.kind === "champion"} />
+                  <span className="team-tile-text">
+                    <strong>{team.name}</strong>
+                    {note && <span className="muted">{note}</span>}
+                  </span>
+                </Link>
               </li>
             );
           })}
         </ul>
+      ) : (
+        <p className="muted">
+          {tournament.status === "registration"
+            ? "Пока ни одной подтверждённой команды. Станьте первыми."
+            : "Подтверждённых команд нет."}
+        </p>
       )}
     </section>
   );

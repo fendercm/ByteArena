@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import TournamentMatches from "@/components/TournamentMatches";
+import TeamAvatar from "@/components/TeamAvatar";
 import TournamentLink from "@/components/TournamentLink";
-import TournamentRegistration from "@/components/TournamentRegistration";
+import TournamentMatches from "@/components/TournamentMatches";
+import TournamentRegistration, { useMyRegistration } from "@/components/TournamentRegistration";
 import TournamentTeams from "@/components/TournamentTeams";
-import { api, formatDate } from "@/lib/api";
-import { getChampion } from "@/lib/bracket";
+import { api } from "@/lib/api";
+import { getChampion, tournamentStage } from "@/lib/bracket";
+import { moscowDate } from "@/lib/dates";
 import { gameInfo } from "@/lib/games";
 import "../tournaments.css";
 
@@ -19,12 +21,20 @@ const statuses = {
   finished: "Завершён",
 };
 
+function stageLabel(tournament) {
+  if (tournament.status === "registration" || tournament.status === "draft") return "Регистрация";
+  if (tournament.status === "closed") return "Ждёт старта";
+  return tournamentStage(tournament)?.label ?? statuses[tournament.status];
+}
+
 export default function TournamentPage({ params }) {
   const { id } = use(params);
   const [tournament, setTournament] = useState(null);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [loadedAt, setLoadedAt] = useState(null);
+  const my = useMyRegistration(id);
   useEffect(() => {
     setCreated(new URLSearchParams(window.location.search).get("created") === "1");
     const controller = new AbortController();
@@ -40,6 +50,7 @@ export default function TournamentPage({ params }) {
         if (controller.signal.aborted) return;
         currentStatus = data.status;
         setTournament(data);
+        setLoadedAt(new Date());
         setError("");
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -69,15 +80,34 @@ export default function TournamentPage({ params }) {
   if (error && !tournament)
     return (
       <section className="tournament-page page-stack">
-        <h1>{error}</h1>
-        <button className="button" onClick={() => setAttempt((n) => n + 1)}>
-          Повторить
-        </button>
-        <Link href="/">Все турниры</Link>
+        <Link className="back-link" href="/">
+          ← Все турниры
+        </Link>
+        <div className="empty-state">
+          <h1 className="empty-title">{error}</h1>
+          <p>
+            {error === "Турнир не найден"
+              ? "Возможно, ссылка устарела или турнир удалён."
+              : "Проверьте подключение к интернету и попробуйте ещё раз."}
+          </p>
+          <div className="empty-state-actions">
+            {error !== "Турнир не найден" && (
+              <button className="button" onClick={() => setAttempt((n) => n + 1)}>
+                Повторить
+              </button>
+            )}
+            <Link className="button button-secondary" href="/">
+              Все турниры
+            </Link>
+          </div>
+        </div>
       </section>
     );
   if (!tournament) return <p role="status">Загружаем турнир…</p>;
   const champion = getChampion(tournament);
+  const game = gameInfo(tournament.game);
+  const start = moscowDate(tournament.starts_at);
+  const myTeamId = my.registration?.status === "approved" ? my.registration.team_id : null;
 
   return (
     <section className="tournament-page page-stack">
@@ -85,67 +115,112 @@ export default function TournamentPage({ params }) {
         ← Все турниры
       </Link>
       {created && (
-        <p className="success-notice" role="status">
-          Турнир создан. Поделитесь ссылкой с участниками.
-        </p>
+        <div className="notice notice-success" role="status">
+          <p>
+            <strong>Турнир создан</strong> Отправьте ссылку капитанам — заявки появятся в панели
+            организатора.
+          </p>
+          <Link className="button button-secondary button-small" href={`/tournaments/${id}/manage`}>
+            Панель организатора
+          </Link>
+        </div>
       )}
-      <div className="title-row">
-        <h1>{tournament.title}</h1>
-        <span className={`badge badge-${tournament.status}`}>{statuses[tournament.status]}</span>
-      </div>
       {error && (
-        <div className="error-message" role="alert">
-          <p>{error}. Показаны последние загруженные данные.</p>
-          <button className="button button-secondary" onClick={() => setAttempt((n) => n + 1)}>
+        <div className="notice notice-error" role="alert">
+          <p>
+            <strong>{error}</strong>{" "}
+            {loadedAt &&
+              `Показаны данные на ${moscowDate(loadedAt).time}. Счёт может быть устаревшим.`}
+          </p>
+          <button
+            className="button button-secondary button-small"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
             Повторить
           </button>
         </div>
       )}
-      {champion && (
-        <section className="panel tournament-champion" aria-labelledby="champion-heading">
-          <h2 id="champion-heading">Чемпион</h2>
-          <Link href={`/teams/${champion.id}`}>{champion.name}</Link>
-        </section>
-      )}
-      <div className="panel tournament-meta">
-        <div>
-          <span className="muted">Начало · МСК</span>
-          <p>{formatDate(tournament.starts_at)}</p>
+
+      <div className="tournament-head">
+        <div className="tournament-head-main">
+          <div className="tournament-head-tags">
+            <span className={`badge badge-${tournament.status}`}>
+              {statuses[tournament.status]}
+            </span>
+            <span className="muted">{[game.name, game.format].filter(Boolean).join(" · ")}</span>
+          </div>
+          <h1 className="tournament-title">{tournament.title}</h1>
+          <dl className="stat-strip">
+            <div>
+              <dt>Старт · МСК</dt>
+              <dd>
+                {start.day} {start.month}, {start.time}
+              </dd>
+            </div>
+            <div>
+              <dt>Команды</dt>
+              <dd>
+                {tournament.teams_count} из {tournament.max_teams}
+              </dd>
+            </div>
+            <div>
+              <dt>Формат</dt>
+              <dd>На выбывание</dd>
+            </div>
+            <div>
+              <dt>Стадия</dt>
+              <dd>{stageLabel(tournament)}</dd>
+            </div>
+          </dl>
         </div>
-        <div>
-          <span className="muted">Команды</span>
-          <p>
-            {tournament.teams_count} из {tournament.max_teams}
-          </p>
-        </div>
-        <div>
-          <span className="muted">Игра</span>
-          <p>{gameInfo(tournament.game).name}</p>
-        </div>
-      </div>
-      <TournamentRegistration key={tournament.id} tournament={tournament} />
-      {tournament.description && (
-        <div className="panel">
-          <h2>О турнире</h2>
-          <p className="preserve-lines">{tournament.description}</p>
-        </div>
-      )}
-      <div className="panel">
-        <h2>Правила</h2>
-        <p className="preserve-lines muted">
-          {tournament.rules || "Организатор пока не добавил правила."}
-        </p>
-      </div>
-      <div className="panel">
-        <TournamentTeams key={tournament.id} tournament={tournament} />
+        <TournamentRegistration key={tournament.id} tournament={tournament} my={my} />
       </div>
 
-      <div className="panel">
-        <h2>Турнирная сетка</h2>
+      {champion && (
+        <section className="champion" aria-labelledby="champion-heading">
+          <TeamAvatar name={champion.name} size="lg" accent />
+          <div>
+            <h2 id="champion-heading" className="eyebrow">
+              Чемпион турнира
+            </h2>
+            <Link className="champion-name" href={`/teams/${champion.id}`}>
+              {champion.name}
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section className="panel" aria-labelledby="bracket-heading">
+        <div className="panel-heading panel-heading-split">
+          <h2 id="bracket-heading">Турнирная сетка</h2>
+          {tournament.status === "running" && (
+            <span className="live-note">Счёт обновляется сам, пока турнир идёт</span>
+          )}
+        </div>
         <TournamentMatches tournament={tournament} />
-      </div>
-      <div className="panel">
-        <TournamentLink id={tournament.id} />
+      </section>
+
+      <div className="tournament-columns">
+        <TournamentTeams tournament={tournament} myTeamId={myTeamId} />
+        <div className="tournament-side">
+          <section className="panel" aria-labelledby="about-heading">
+            <h2 id="about-heading">О турнире</h2>
+            <p className="preserve-lines soft">
+              {tournament.description || "Организатор не добавил описание."}
+            </p>
+          </section>
+          <section className="panel" aria-labelledby="rules-heading">
+            <h2 id="rules-heading">Правила</h2>
+            <p className="preserve-lines soft">
+              {tournament.rules ||
+                "Организатор пока не добавил правила. Уточните формат в Discord."}
+            </p>
+          </section>
+          <section className="panel" aria-labelledby="share-heading">
+            <h2 id="share-heading">Позвать зрителей</h2>
+            <TournamentLink id={tournament.id} />
+          </section>
+        </div>
       </div>
     </section>
   );
