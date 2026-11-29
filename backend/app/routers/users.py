@@ -41,27 +41,39 @@ def search_users(
         .order_by(User.nickname)
         .limit(10)
     ).all()
+    # команды всех найденных игроков одним запросом, а не по запросу на каждого
+    teams = _users_teams(db, [user.id for user in users])
     return [
         UserSearchOut(
             id=user.id,
             nickname=user.nickname,
             avatar_url=user.avatar_url,
-            team=_user_team(db, user.id),
+            team=teams.get(user.id),
         )
         for user in users
     ]
 
 
-def _user_team(db: DbSession, user_id: int) -> TeamShort | None:
-    """Команда игрока; если команд несколько, берём самую раннюю."""
-    team = db.scalar(
-        select(Team)
-        .join(TeamMember, TeamMember.team_id == Team.id)
-        .where(TeamMember.user_id == user_id)
+def _users_teams(db: DbSession, user_ids: list[int]) -> dict[int, TeamShort]:
+    """Команды игроков одним запросом: {user_id: команда}. Если у игрока несколько команд,
+    берём самую раннюю; игрока без команды в словаре нет."""
+    if not user_ids:
+        return {}
+    rows = db.execute(
+        select(TeamMember.user_id, Team.id, Team.name)
+        .join(Team, Team.id == TeamMember.team_id)
+        .where(TeamMember.user_id.in_(user_ids))
         .order_by(Team.id)
-        .limit(1)
     )
-    return TeamShort(id=team.id, name=team.name) if team else None
+    teams: dict[int, TeamShort] = {}
+    for user_id, team_id, name in rows:
+        teams.setdefault(user_id, TeamShort(id=team_id, name=name))
+    return teams
+
+
+def _user_team(db: DbSession, user_id: int) -> TeamShort | None:
+    """Команда одного игрока, правило то же: самая ранняя."""
+    return _users_teams(db, [user_id]).get(user_id)
 
 
 @router.get("/me", response_model=UserMeOut, responses={401: {"model": ErrorOut}})

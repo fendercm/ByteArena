@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+from sqlalchemy import event
+
 from app.models.team import Team
 from app.models.team_member import TeamMember
 from app.models.tournament import Tournament
@@ -37,6 +39,36 @@ def test_user_search_shows_player_team(client, db) -> None:
         "Alpha": {"id": team.id, "name": "Night Wolves"},
         "Alpine": None,
     }
+
+
+def test_user_search_loads_teams_in_one_query(client, db) -> None:
+    for index in range(5):
+        player = User(discord_id=f"search-query-{index}", nickname=f"Query{index}")
+        db.add(player)
+        db.flush()
+        team = Team(name=f"Team {index}", captain_id=player.id)
+        db.add(team)
+        db.flush()
+        db.add(
+            TeamMember(team_id=team.id, user_id=player.id, nickname=player.nickname, role="captain")
+        )
+    db.commit()
+
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, *args) -> None:
+        statements.append(statement)
+
+    engine = db.get_bind()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        response = client.get("/users/search", params={"q": "query"})
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    assert [item["team"]["name"] for item in response.json()] == [f"Team {i}" for i in range(5)]
+    # игроки и их команды — два запроса, сколько бы игроков ни нашлось
+    assert len(statements) == 2
 
 
 def test_user_search_escapes_like_wildcards_and_limits_results(client, db) -> None:
