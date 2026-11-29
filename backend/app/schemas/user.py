@@ -9,6 +9,8 @@ class UserSearchOut(BaseModel):
     id: int
     nickname: str
     avatar_url: str | None = None
+    # команда игрока, чтобы в подсказках было видно, где он уже играет; без команды — null
+    team: TeamShort | None = None
 
 
 class TournamentProfileOut(BaseModel):

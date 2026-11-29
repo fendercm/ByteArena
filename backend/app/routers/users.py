@@ -21,7 +21,10 @@ router = APIRouter(prefix="", tags=["users"])
     "/users/search",
     response_model=list[UserSearchOut],
     summary="Поиск игроков",
-    description="Подсказки по нику. Для запроса короче двух символов возвращается пустой список.",
+    description=(
+        "Подсказки по нику вместе с командой игрока. "
+        "Для запроса короче двух символов возвращается пустой список."
+    ),
 )
 def search_users(
     db: DbSession,
@@ -39,7 +42,12 @@ def search_users(
         .limit(10)
     ).all()
     return [
-        UserSearchOut(id=user.id, nickname=user.nickname, avatar_url=user.avatar_url)
+        UserSearchOut(
+            id=user.id,
+            nickname=user.nickname,
+            avatar_url=user.avatar_url,
+            team=_user_team(db, user.id),
+        )
         for user in users
     ]
 
