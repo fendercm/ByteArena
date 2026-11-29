@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import TeamAvatar from "@/components/TeamAvatar";
 import { teamStatus } from "@/lib/bracket";
 
@@ -6,6 +9,7 @@ const order = { champion: 0, playing: 1, finalist: 2, eliminated: 3 };
 
 // Подтверждённые команды турнира. После запуска у каждой видно, где она в сетке
 export default function TournamentTeams({ tournament, myTeamId }) {
+  const [expanded, setExpanded] = useState(false);
   const confirmed = tournament.teams
     .filter((team) => team.status === "approved")
     .map((team) => ({ ...team, place: teamStatus(team.id, tournament.matches) }))
@@ -25,7 +29,7 @@ export default function TournamentTeams({ tournament, myTeamId }) {
         </span>
       </div>
       {confirmed.length ? (
-        <ul className="team-grid">
+        <ul className={`team-grid${expanded ? "" : " is-collapsed"}`}>
           {confirmed.map((team) => {
             const mine = team.id === myTeamId;
             const note = [mine && "Ваша команда", team.place?.label]
@@ -46,7 +50,17 @@ export default function TournamentTeams({ tournament, myTeamId }) {
             );
           })}
         </ul>
-      ) : (
+      ) : null}
+      {confirmed.length > 4 && !expanded && (
+        <button
+          type="button"
+          className="button button-secondary team-grid-more"
+          onClick={() => setExpanded(true)}
+        >
+          Показать все {confirmed.length} команд
+        </button>
+      )}
+      {confirmed.length ? null : (
         <p className="muted">
           {tournament.status === "registration"
             ? "Пока ни одной подтверждённой команды. Станьте первыми."

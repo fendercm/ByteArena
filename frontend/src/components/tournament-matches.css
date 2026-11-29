@@ -123,3 +123,31 @@
   color: var(--color-muted);
   text-align: center;
 }
+
+.bracket-mobile {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .bracket-scroll {
+    display: none;
+  }
+
+  .bracket-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bracket-tabs {
+    align-self: flex-start;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .bracket-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+}

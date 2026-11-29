@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { LoadError, NotFound } from "@/components/PageMessage";
 import TeamAvatar from "@/components/TeamAvatar";
 import TournamentLink from "@/components/TournamentLink";
 import TournamentMatches from "@/components/TournamentMatches";
@@ -78,32 +79,23 @@ export default function TournamentPage({ params }) {
   }, [id, attempt]);
 
   if (error && !tournament)
+    return error === "Турнир не найден" ? (
+      <NotFound title="Турнир не найден" />
+    ) : (
+      <LoadError title="Не удалось загрузить турнир" onRetry={() => setAttempt((n) => n + 1)} />
+    );
+  if (!tournament)
     return (
-      <section className="tournament-page page-stack">
-        <Link className="back-link" href="/">
-          ← Все турниры
-        </Link>
-        <div className="empty-state">
-          <h1 className="empty-title">{error}</h1>
-          <p>
-            {error === "Турнир не найден"
-              ? "Возможно, ссылка устарела или турнир удалён."
-              : "Проверьте подключение к интернету и попробуйте ещё раз."}
-          </p>
-          <div className="empty-state-actions">
-            {error !== "Турнир не найден" && (
-              <button className="button" onClick={() => setAttempt((n) => n + 1)}>
-                Повторить
-              </button>
-            )}
-            <Link className="button button-secondary" href="/">
-              Все турниры
-            </Link>
-          </div>
-        </div>
+      <section className="tournament-page skeleton" aria-busy="true">
+        <p className="sr-only" role="status">
+          Загружаем турнир…
+        </p>
+        <span style={{ width: 120, height: 20 }} />
+        <span style={{ width: "60%", height: 56 }} />
+        <span style={{ height: 72 }} />
+        <span style={{ height: 360 }} />
       </section>
     );
-  if (!tournament) return <p role="status">Загружаем турнир…</p>;
   const champion = getChampion(tournament);
   const game = gameInfo(tournament.game);
   const start = moscowDate(tournament.starts_at);

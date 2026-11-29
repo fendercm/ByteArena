@@ -235,8 +235,16 @@ main.container {
   white-space: nowrap;
 }
 .header-account-error {
-  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
   color: var(--color-error);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.header-account-error .text-link {
+  min-height: 24px;
   font-size: 12px;
 }
 .menu-button {

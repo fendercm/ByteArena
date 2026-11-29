@@ -66,9 +66,9 @@ export default function HeaderAccount() {
       )}
       {(error || logoutError) && (
         <p className="header-account-error" role="status">
-          {error || logoutError}
+          {error ? "Не удалось проверить вход" : logoutError}
           {!user && (
-            <button type="button" className={buttonClass} onClick={refresh}>
+            <button type="button" className="text-link" onClick={refresh}>
               Повторить
             </button>
           )}

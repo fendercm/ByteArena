@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import { emptySlotLabel, roundName } from "@/lib/bracket";
+import { useState } from "react";
+import { emptySlotLabel, roundName, tournamentStage } from "@/lib/bracket";
 import { moscowDate } from "@/lib/dates";
 import "./tournament-matches.css";
 
@@ -37,7 +40,35 @@ function TeamLine({ match, index, matches, teamName }) {
   );
 }
 
+function MatchCard({ match, total, matches, teamName }) {
+  const empty = match.team1_id == null && match.team2_id == null;
+  return (
+    <Link
+      href={`/matches/${match.id}`}
+      className={`bracket-match${empty ? " bracket-match-empty" : ""}`}
+    >
+      <span className="bracket-match-head">
+        <span>{match.round === total ? "Финал" : `Матч ${match.round}.${match.position}`}</span>
+        <span className={match.status === "live" ? "bracket-live" : undefined}>
+          {matchState(match)}
+        </span>
+      </span>
+      {[0, 1].map((index) => (
+        <TeamLine key={index} match={match} index={index} matches={matches} teamName={teamName} />
+      ))}
+    </Link>
+  );
+}
+
+// Короткое имя раунда для переключателя на телефоне
+function shortRound(round, total) {
+  const toFinal = total - round;
+  if (toFinal <= 0) return "Финал";
+  return `1/${2 ** toFinal}`;
+}
+
 export default function TournamentMatches({ tournament }) {
+  const [picked, setPicked] = useState(null);
   const matches = [...tournament.matches].sort(
     (a, b) => a.round - b.round || a.position - b.position,
   );
@@ -49,70 +80,85 @@ export default function TournamentMatches({ tournament }) {
   const names = new Map(tournament.teams.map((team) => [team.id, team.name]));
   const teamName = (id) => names.get(id) ?? `Команда #${id}`;
 
+  const shown = picked ?? tournamentStage(tournament)?.round ?? rounds[0];
+
   return (
-    <div className="bracket-scroll" role="region" aria-label="Турнирная сетка" tabIndex={0}>
-      <div className="bracket">
-        {rounds.map((round, column) => {
-          const inRound = matches.filter((match) => match.round === round);
-          const pairs = Math.floor(inRound.length / 2);
-          return (
-            <div key={round} className="bracket-column-group">
-              <section className="bracket-round" aria-label={roundName(round, total)}>
-                <h3 className="bracket-round-title">{roundName(round, total)}</h3>
-                <div className="bracket-round-matches" style={{ height }}>
-                  {inRound.map((match) => {
-                    const empty = match.team1_id == null && match.team2_id == null;
-                    return (
-                      <Link
-                        key={match.id}
-                        href={`/matches/${match.id}`}
-                        className={`bracket-match${empty ? " bracket-match-empty" : ""}`}
-                      >
-                        <span className="bracket-match-head">
-                          <span>
-                            {round === total ? "Финал" : `Матч ${match.round}.${match.position}`}
-                          </span>
-                          <span className={match.status === "live" ? "bracket-live" : undefined}>
-                            {matchState(match)}
-                          </span>
-                        </span>
-                        {[0, 1].map((index) => (
-                          <TeamLine
-                            key={index}
-                            match={match}
-                            index={index}
-                            matches={matches}
-                            teamName={teamName}
-                          />
-                        ))}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
-              {column < rounds.length - 1 && (
-                <div className="bracket-links" style={{ height }} aria-hidden="true">
-                  {Array.from({ length: pairs }, (_, pair) => (
-                    <span key={pair}>
-                      <span
-                        className="bracket-link-pair"
-                        style={{
-                          top: ((2 * pair + 0.5) * height) / inRound.length,
-                          height: height / inRound.length,
-                        }}
-                      />
-                      <span
-                        className="bracket-link-out"
-                        style={{ top: ((2 * pair + 1) * height) / inRound.length - 1 }}
-                      />
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+    <>
+      <div className="bracket-mobile">
+        <div className="segmented bracket-tabs" role="group" aria-label="Раунд сетки">
+          {rounds.map((round) => (
+            <button
+              key={round}
+              type="button"
+              aria-pressed={round === shown}
+              onClick={() => setPicked(round)}
+            >
+              {shortRound(round, total)}
+            </button>
+          ))}
+        </div>
+        <h3 className="bracket-round-title">{roundName(shown, total)}</h3>
+        <div className="bracket-mobile-list">
+          {matches
+            .filter((match) => match.round === shown)
+            .map((match) => (
+              <MatchCard
+                key={match.id}
+                match={match}
+                total={total}
+                matches={matches}
+                teamName={teamName}
+              />
+            ))}
+        </div>
       </div>
-    </div>
+      <div className="bracket-scroll" role="region" aria-label="Турнирная сетка" tabIndex={0}>
+        <div className="bracket">
+          {rounds.map((round, column) => {
+            const inRound = matches.filter((match) => match.round === round);
+            const pairs = Math.floor(inRound.length / 2);
+            return (
+              <div key={round} className="bracket-column-group">
+                <section className="bracket-round" aria-label={roundName(round, total)}>
+                  <h3 className="bracket-round-title">{roundName(round, total)}</h3>
+                  <div className="bracket-round-matches" style={{ height }}>
+                    {inRound.map((match) => {
+                      return (
+                        <MatchCard
+                          key={match.id}
+                          match={match}
+                          total={total}
+                          matches={matches}
+                          teamName={teamName}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+                {column < rounds.length - 1 && (
+                  <div className="bracket-links" style={{ height }} aria-hidden="true">
+                    {Array.from({ length: pairs }, (_, pair) => (
+                      <span key={pair}>
+                        <span
+                          className="bracket-link-pair"
+                          style={{
+                            top: ((2 * pair + 0.5) * height) / inRound.length,
+                            height: height / inRound.length,
+                          }}
+                        />
+                        <span
+                          className="bracket-link-out"
+                          style={{ top: ((2 * pair + 1) * height) / inRound.length - 1 }}
+                        />
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
   );
 }

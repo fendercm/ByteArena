@@ -584,3 +584,52 @@
     padding: 20px;
   }
 }
+
+.team-grid-more {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .team-grid.is-collapsed li:nth-child(n + 5) {
+    display: none;
+  }
+
+  .team-grid-more {
+    display: inline-flex;
+    margin-top: 12px;
+  }
+
+  .tournament-page .tournament-head {
+    gap: 20px;
+  }
+
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Каркас страницы турнира, пока она грузится: после загрузки ничего не прыгает */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.skeleton span {
+  display: block;
+  border-radius: var(--radius-card);
+  background: rgb(255 255 255 / 6%);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton span {
+    animation: none;
+  }
+}
