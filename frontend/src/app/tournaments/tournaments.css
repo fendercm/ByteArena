@@ -291,18 +291,6 @@
   line-height: 1.3;
 }
 
-.tournament-page .compact-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  max-width: 760px;
-}
-
-.tournament-page .compact-panel h2 {
-  margin: 0;
-}
-
 /* Формы: создание турнира и заявка команды. Форма слева, карточка турнира справа */
 .form-intro {
   display: flex;
@@ -550,23 +538,6 @@
   margin-top: 16px;
 }
 
-.tournament-page .title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.tournament-page h1 {
-  overflow-wrap: anywhere;
-}
-
-.tournament-page .success-notice {
-  border-left: 3px solid var(--color-accent);
-  padding: 12px 16px;
-  background: var(--color-surface);
-}
-
 .tournament-page .share-link {
   display: flex;
   flex-direction: column;
@@ -599,7 +570,7 @@
     grid-template-columns: 1fr;
   }
 
-  .tournament-page :is(.form-actions, .copy-row, .title-row) {
+  .tournament-page :is(.form-actions, .copy-row) {
     align-items: stretch;
     flex-direction: column;
   }
@@ -612,166 +583,4 @@
   .champion {
     padding: 20px;
   }
-}
-
-.tournament-page .manage-summary {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-
-.tournament-page .counter-value {
-  margin-top: 6px;
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.tournament-page .close-registration-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.tournament-page .confirm-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--color-inset);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  max-width: 420px;
-}
-
-.tournament-page .confirm-actions,
-.tournament-page .registration-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.tournament-page .group-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.tournament-page .registration-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.tournament-page .registration-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--color-inset);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.tournament-page .registration-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.tournament-page .registration-card-head h3 a {
-  text-decoration: underline;
-}
-
-.tournament-page .registration-meta,
-.tournament-page .registration-hint {
-  font-size: 13px;
-  margin-top: 4px;
-}
-
-.tournament-page .roster-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  list-style: none;
-  margin: 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.tournament-page .roster-member {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-
-.tournament-page .roster-link {
-  text-decoration: underline;
-}
-
-.tournament-page .member-tag {
-  padding: 2px 6px;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.tournament-page .member-role {
-  font-size: 12px;
-}
-
-.tournament-page .manage-summary button:disabled,
-.tournament-page .registration-actions button:disabled {
-  cursor: not-allowed;
-}
-
-@media (max-width: 760px) {
-  .tournament-page .close-registration-block {
-    align-items: flex-start;
-  }
-
-  .tournament-page .registration-card-head {
-    flex-direction: column;
-  }
-}
-
-.tournament-page .manage-matches {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.tournament-page .manage-match-round {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tournament-page .manage-match-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--color-inset);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.tournament-page .manage-score-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.tournament-page .manage-score-controls input {
-  width: 84px;
 }

@@ -1,135 +1,101 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { api, formatDate } from "@/lib/api";
-import { discordLoginUrl } from "@/lib/auth";
-import "../../tournaments.css";
 import MatchResultEditor from "@/components/MatchResultEditor";
+import { Forbidden, LoadError, LoginRequired, NotFound } from "@/components/PageMessage";
+import TeamAvatar from "@/components/TeamAvatar";
+import { api } from "@/lib/api";
+import { getChampion } from "@/lib/bracket";
+import { plural, shortDate } from "@/lib/dates";
+import { gameInfo } from "@/lib/games";
+import "../../tournaments.css";
+import "./manage.css";
 
 const MIN_TEAMS_TO_CLOSE = 2;
+const stageIndex = { draft: 0, registration: 0, closed: 1, running: 2, finished: 3 };
 
-const tournamentStatuses = {
-  draft: "Черновик",
-  registration: "Регистрация",
-  closed: "Регистрация закрыта",
-  running: "Идёт",
-  finished: "Завершён",
-};
+function teamsWord(count) {
+  return plural(count, ["команда", "команды", "команд"]);
+}
 
-const GROUPS = [
-  { status: "pending", title: "Ждут решения", empty: "Новых заявок нет." },
-  { status: "approved", title: "Подтверждены", empty: "Подтверждённых команд пока нет." },
-  { status: "rejected", title: "Отклонены", empty: "Отклонённых заявок нет." },
-];
-
-const ROLE_LABELS = {
-  captain: "капитан",
-  sub: "запасной",
-};
-
-function MemberAvatar({ member }) {
-  const [failed, setFailed] = useState(false);
-
+// Четыре этапа турнира: приём заявок → регистрация закрыта → идёт → завершён
+function Stages({ tournament, approved }) {
+  const current = stageIndex[tournament.status] ?? 0;
+  const playable = tournament.matches.filter(
+    (m) => !(m.status === "finished" && m.team2_id == null),
+  );
+  const played = playable.filter((m) => m.status === "finished").length;
+  const stages = [
+    {
+      title: "Приём заявок",
+      now: "Подтверждаете команды",
+      done: `${approved} ${teamsWord(approved)} подтверждено`,
+    },
+    { title: "Регистрация закрыта", now: "Запускаете сетку", done: "Сетка построена" },
+    {
+      title: "Идёт",
+      now: `Сыграно ${played} из ${playable.length} матчей`,
+      next: "Вносите счёт матчей",
+    },
+    { title: "Завершён", now: "Чемпион определён", next: "После счёта финала" },
+  ];
   return (
-    <span className="header-avatar" aria-hidden="true">
-      {member.avatar_url && !failed ? (
-        <Image
-          src={member.avatar_url}
-          alt=""
-          width={24}
-          height={24}
-          unoptimized
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        Array.from(member.nickname)[0]?.toUpperCase() || "?"
-      )}
-    </span>
+    <ol className="stages" aria-label="Этапы турнира">
+      {stages.map((stage, index) => {
+        const state =
+          index < current || tournament.status === "finished"
+            ? "done"
+            : index === current
+              ? "now"
+              : "next";
+        return (
+          <li
+            key={stage.title}
+            className={`stage stage-${state}`}
+            aria-current={state === "now" ? "step" : undefined}
+          >
+            <span className="stage-step">
+              Этап {index + 1}
+              {state === "now" ? " · сейчас" : state === "done" ? " · готово" : ""}
+            </span>
+            <strong>{stage.title}</strong>
+            <span className="muted">
+              {state === "done"
+                ? (stage.done ?? stage.now)
+                : state === "now"
+                  ? stage.now
+                  : (stage.next ?? stage.now)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function RegistrationCard({ registration, isRegistrationOpen, isFull, isBusy, error, onDecide }) {
-  const captain = registration.members.find((member) => member.role === "captain");
-  const canApprove = registration.status !== "approved";
-  const canReject = registration.status !== "rejected";
-
+function Roster({ members }) {
   return (
-    <article className="registration-card">
-      <div className="registration-card-head">
-        <div>
-          <h3>
-            <Link href={`/teams/${registration.team.id}`}>{registration.team.name}</Link>
-          </h3>
-          <p className="muted registration-meta">
-            Капитан: {captain ? captain.nickname : "не указан"}
-            {registration.created_at && ` · Подана ${formatDate(registration.created_at)}`}
-          </p>
-        </div>
-
-        {isRegistrationOpen && (
-          <div className="registration-actions">
-            {canApprove && (
-              <button
-                type="button"
-                className="button button-small"
-                disabled={isFull || isBusy}
-                title={isFull ? "Все места заняты" : undefined}
-                onClick={() => onDecide(registration.id, "approved")}
-              >
-                {isBusy ? "Сохраняем…" : "Подтвердить"}
-              </button>
-            )}
-            {canReject && (
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                disabled={isBusy}
-                onClick={() => onDecide(registration.id, "rejected")}
-              >
-                {isBusy ? "Сохраняем…" : "Отклонить"}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {isRegistrationOpen && canApprove && isFull && (
-        <p className="muted registration-hint">Все места заняты</p>
-      )}
-
-      {error && (
-        <p className="error-message" role="alert">
-          {error}
-        </p>
-      )}
-
-      <ul className="roster-list">
-        {registration.members.map((member, index) => (
-          <li key={`${member.nickname}-${index}`} className="roster-member">
-            {member.user_id !== null ? (
-              <>
-                <MemberAvatar member={member} />
-                <Link href={`/users/${member.user_id}`} className="roster-link">
-                  {member.nickname}
-                </Link>
-              </>
-            ) : (
-              <>
-                <span>{member.nickname}</span>
-                <span className="member-tag">не на сайте</span>
-              </>
-            )}
-            {ROLE_LABELS[member.role] && (
-              <span className="muted member-role">({ROLE_LABELS[member.role]})</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </article>
+    <ul className="roster-chips">
+      {members.map((member, index) => (
+        <li key={`${member.nickname}-${index}`}>
+          {member.user_id != null ? (
+            <Link href={`/users/${member.user_id}`}>{member.nickname}</Link>
+          ) : (
+            <span>{member.nickname}</span>
+          )}
+          {member.role === "captain" && " · капитан"}
+          {member.role === "sub" && " · запасной"}
+          {member.user_id == null && " · не на сайте"}
+        </li>
+      ))}
+    </ul>
   );
+}
+
+function captainName(registration) {
+  return registration.members.find((member) => member.role === "captain")?.nickname ?? "не указан";
 }
 
 export default function TournamentManagePage({ params }) {
@@ -139,17 +105,12 @@ export default function TournamentManagePage({ params }) {
   const [registrations, setRegistrations] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
-
   const [busyId, setBusyId] = useState(null);
   const [cardErrors, setCardErrors] = useState({});
-
-  const [confirmClose, setConfirmClose] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [closeError, setCloseError] = useState("");
-
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState("");
-  const [confirmStart, setConfirmStart] = useState(false);
+  const [confirm, setConfirm] = useState(null); // "close" | "start"
+  const [working, setWorking] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -157,7 +118,6 @@ export default function TournamentManagePage({ params }) {
     setLoadError(null);
     setTournament(null);
     setRegistrations([]);
-
     Promise.all([
       api.getTournament(id, controller.signal),
       api.getRegistrations(id, controller.signal),
@@ -168,26 +128,18 @@ export default function TournamentManagePage({ params }) {
         setRegistrations(registrationsData.items ?? []);
       })
       .catch((err) => {
-        if (controller.signal.aborted) return;
-        setLoadError({
-          status: err.status ?? 0,
-          message: err.message || "Не удалось загрузить панель организатора",
-        });
+        if (!controller.signal.aborted) setLoadError({ status: err.status ?? 0 });
       });
-
     return () => controller.abort();
   }, [id, user, authLoading, attempt]);
 
-  async function handleDecide(registrationId, nextStatus) {
+  async function decide(registrationId, nextStatus) {
     setBusyId(registrationId);
     setCardErrors((prev) => ({ ...prev, [registrationId]: "" }));
-    setCloseError("");
     try {
       const updated = await api.decideRegistration(registrationId, nextStatus);
       setRegistrations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      if (nextStatus !== "approved") {
-        setConfirmClose(false);
-      }
+      setConfirm(null);
     } catch (err) {
       setCardErrors((prev) => ({
         ...prev,
@@ -198,296 +150,398 @@ export default function TournamentManagePage({ params }) {
     }
   }
 
-  async function handleCloseRegistration() {
-    setClosing(true);
-    setCloseError("");
+  async function act(kind) {
+    setWorking(true);
+    setActionError("");
     try {
-      const updatedTournament = await api.closeRegistration(tournament.id);
-      setTournament((prev) => ({ ...prev, ...updatedTournament }));
-      setConfirmClose(false);
+      if (kind === "close") {
+        const updated = await api.closeRegistration(tournament.id);
+        setTournament((prev) => ({ ...prev, ...updated }));
+      } else {
+        setTournament(await api.startTournament(tournament.id));
+      }
+      setConfirm(null);
     } catch (err) {
-      setCloseError(err.message || "Не удалось закрыть регистрацию");
+      setActionError(
+        err.message ||
+          (kind === "close" ? "Не удалось закрыть регистрацию" : "Не удалось запустить"),
+      );
     } finally {
-      setClosing(false);
+      setWorking(false);
     }
   }
 
-  async function handleStartTournament() {
-    setStarting(true);
-    setStartError("");
+  async function copyLink() {
     try {
-      const updated = await api.startTournament(tournament.id);
-      setTournament(updated);
-      setConfirmStart(false);
-    } catch (error) {
-      setStartError(error.message || "Не удалось запустить турнир");
-    } finally {
-      setStarting(false);
+      await navigator.clipboard.writeText(`${window.location.origin}/tournaments/${id}`);
+      setCopied(true);
+    } catch {
+      setCopied(false);
     }
   }
 
   if (authLoading) return <p role="status">Проверяем вход…</p>;
-
-  if (authError) {
+  if (authError)
     return (
       <section className="tournament-page page-stack">
-        <p className="error-message" role="alert">
-          {authError}
-        </p>
-        <div>
-          <button type="button" className="button button-secondary" onClick={refresh}>
+        <div className="notice notice-error" role="alert">
+          <p>{authError}</p>
+          <button type="button" className="button button-secondary button-small" onClick={refresh}>
             Повторить
           </button>
         </div>
       </section>
     );
-  }
-
-  if (!user || loadError?.status === 401) {
+  if (!user || loadError?.status === 401)
+    return <LoginRequired title="Войдите, чтобы управлять турниром" />;
+  if (loadError?.status === 403) return <Forbidden tournamentId={id} />;
+  if (loadError?.status === 404) return <NotFound title="Турнир не найден" />;
+  if (loadError)
     return (
-      <section className="tournament-page page-stack">
-        <Link className="back-link" href={`/tournaments/${id}`}>
-          ← К турниру
-        </Link>
-        <div className="panel compact-panel">
-          <h1>Панель организатора</h1>
-          <p className="muted">Войдите через Discord, чтобы управлять заявками турнира.</p>
-          <a className="button" href={discordLoginUrl}>
-            Войти через Discord
-          </a>
-        </div>
-      </section>
+      <LoadError
+        title="Не удалось загрузить панель организатора"
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
     );
-  }
+  if (!tournament) return <p role="status">Загружаем панель…</p>;
 
-  if (loadError?.status === 403) {
-    return (
-      <section className="tournament-page page-stack">
-        <Link className="back-link" href={`/tournaments/${id}`}>
-          ← К турниру
-        </Link>
-        <div className="panel compact-panel">
-          <h1>Доступ ограничен</h1>
-          <p className="muted">Панель управления доступна только организатору турнира.</p>
-          <Link className="button button-secondary" href={`/tournaments/${id}`}>
-            Вернуться к турниру
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  if (loadError?.status === 404) {
-    return (
-      <section className="tournament-page page-stack">
-        <h1>Турнир не найден</h1>
-        <Link href="/">← Все турниры</Link>
-      </section>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <section className="tournament-page page-stack">
-        <h1>Не удалось загрузить панель организатора</h1>
-        <p className="error-message" role="alert">
-          {loadError.message}
-        </p>
-        <div>
-          <button type="button" className="button" onClick={() => setAttempt((value) => value + 1)}>
-            Повторить
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  if (!tournament) return <p role="status">Загружаем заявки…</p>;
-
-  const approvedCount = registrations.filter((item) => item.status === "approved").length;
-  const isRegistrationOpen = tournament.status === "registration";
-  const isFull = approvedCount >= tournament.max_teams;
-  const canClose = isRegistrationOpen && approvedCount >= MIN_TEAMS_TO_CLOSE;
+  const byStatus = (status) => registrations.filter((item) => item.status === status);
+  const pending = byStatus("pending");
+  const approved = byStatus("approved");
+  const rejected = byStatus("rejected");
+  const isOpen = tournament.status === "registration";
+  const isFull = approved.length >= tournament.max_teams;
+  const free = Math.max(tournament.max_teams - approved.length, 0);
+  const game = gameInfo(tournament.game);
+  const champion = getChampion(tournament);
+  const final = tournament.matches.find((match) => match.next_match_id == null);
+  // сетка на ближайшую степень двойки, лишние места — проходы без игры (как services/bracket.py)
+  const places = approved.length > 1 ? 2 ** Math.ceil(Math.log2(approved.length)) : 2;
+  const byes = places - approved.length;
 
   return (
-    <section className="tournament-page page-stack">
+    <section className="tournament-page page-stack manage-page">
       <Link className="back-link" href={`/tournaments/${tournament.id}`}>
         ← К странице турнира
       </Link>
 
-      <div className="title-row">
+      <div className="manage-head">
         <div>
-          <h1>{tournament.title}</h1>
-          <p className="muted">Панель организатора</p>
-        </div>
-        <span className={`badge badge-${tournament.status}`}>
-          {tournamentStatuses[tournament.status]}
-        </span>
-      </div>
-
-      <div className="panel manage-summary">
-        <div className="manage-counter">
-          <span className="muted">Заявки команд</span>
-          <p className="counter-value">
-            Подтверждено {approvedCount} из {tournament.max_teams}
+          <p className="eyebrow">Панель организатора</p>
+          <h1 className="tournament-title">{tournament.title}</h1>
+          <p className="soft">
+            {shortDate(tournament.starts_at)} · {tournament.max_teams}{" "}
+            {teamsWord(tournament.max_teams)}
+            {game.short && ` · ${game.short}`}
           </p>
         </div>
+        {(tournament.status === "running" || tournament.status === "finished") && (
+          <Link className="button button-secondary" href={`/tournaments/${tournament.id}`}>
+            Открыть сетку для зрителей
+          </Link>
+        )}
+      </div>
 
-        {isRegistrationOpen && (
-          <div className="close-registration-block">
-            {!confirmClose ? (
-              <>
+      <Stages tournament={tournament} approved={approved.length} />
+
+      {champion && (
+        <section className="champion" aria-labelledby="champion-heading">
+          <TeamAvatar name={champion.name} size="lg" accent />
+          <div>
+            <h2 id="champion-heading" className="eyebrow">
+              Чемпион
+            </h2>
+            <p className="champion-name">{champion.name}</p>
+            {final && (
+              <p className="soft">
+                Финал {final.score1} : {final.score2} против{" "}
+                {tournament.teams.find(
+                  (team) =>
+                    team.id === (final.team1_id === champion.id ? final.team2_id : final.team1_id),
+                )?.name ?? "соперника"}{" "}
+                · все результаты сохранены
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {(isOpen || tournament.status === "closed") && (
+        <section className="panel manage-summary" aria-labelledby="summary-heading">
+          <div className="manage-summary-main">
+            <h2 id="summary-heading">
+              Подтверждено {approved.length} из {tournament.max_teams}
+            </h2>
+            <ul className="summary-counts">
+              <li>
+                <strong>{approved.length}</strong> подтверждено
+              </li>
+              <li>
+                <strong>{pending.length}</strong> {plural(pending.length, ["ждёт", "ждут", "ждут"])}{" "}
+                решения
+              </li>
+              <li>
+                <strong>{rejected.length}</strong>{" "}
+                {plural(rejected.length, ["отклонена", "отклонены", "отклонено"])}
+              </li>
+              <li>
+                <strong>{free}</strong>{" "}
+                {plural(free, ["место свободно", "места свободны", "мест свободно"])}
+              </li>
+            </ul>
+          </div>
+
+          {isOpen && confirm !== "close" && (
+            <div className="manage-action">
+              {approved.length < MIN_TEAMS_TO_CLOSE ? (
+                <>
+                  <span className="badge badge-pending">Мало команд</span>
+                  <p className="soft">
+                    Закрыть регистрацию можно, когда подтверждены хотя бы {MIN_TEAMS_TO_CLOSE}{" "}
+                    команды.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      setActionError("");
+                      setConfirm("close");
+                    }}
+                  >
+                    Закрыть регистрацию
+                  </button>
+                  <p className="muted">После этого новые заявки не принимаются</p>
+                </>
+              )}
+            </div>
+          )}
+          {isOpen && confirm === "close" && (
+            <div className="confirm-box" role="region" aria-label="Подтверждение закрытия">
+              <strong>Закрыть регистрацию?</strong>
+              <p>
+                В турнир попадут {approved.length} {teamsWord(approved.length)}.
+                {pending.length > 0 &&
+                  ` ${pending.length} ${plural(pending.length, ["заявка", "заявки", "заявок"])} без решения в сетку не попадут,`}{" "}
+                новые команды подать заявку не смогут.
+              </p>
+              <div className="confirm-actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={working}
+                  onClick={() => act("close")}
+                >
+                  {working ? "Закрываем…" : "Закрыть"}
+                </button>
                 <button
                   type="button"
                   className="button button-secondary"
-                  disabled={!canClose}
-                  title={
-                    !canClose
-                      ? `Нужно минимум ${MIN_TEAMS_TO_CLOSE} подтверждённые команды`
-                      : undefined
-                  }
+                  disabled={working}
+                  onClick={() => setConfirm(null)}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
+
+          {tournament.status === "closed" &&
+            (confirm !== "start" ? (
+              <div className="manage-action">
+                <button
+                  type="button"
+                  className="button"
                   onClick={() => {
-                    setCloseError("");
-                    setConfirmClose(true);
+                    setActionError("");
+                    setConfirm("start");
                   }}
                 >
-                  Закрыть регистрацию
+                  Запустить турнир
                 </button>
-                {!canClose && (
-                  <p className="muted registration-hint">
-                    Нужно минимум {MIN_TEAMS_TO_CLOSE} подтверждённые команды
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="confirm-box" role="region" aria-label="Подтверждение закрытия">
-                <p>Команды больше не смогут подать заявку. Закрыть?</p>
-                <div className="confirm-actions">
-                  <button
-                    type="button"
-                    className="button button-small"
-                    disabled={closing || !canClose}
-                    onClick={handleCloseRegistration}
-                  >
-                    {closing ? "Закрываем…" : "Закрыть"}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    disabled={closing}
-                    onClick={() => {
-                      setConfirmClose(false);
-                      setCloseError("");
-                    }}
-                  >
-                    Отмена
-                  </button>
-                </div>
+                <p className="muted">Сетка построится из подтверждённых команд</p>
               </div>
-            )}
-            {closeError && (
-              <p className="error-message" role="alert">
-                {closeError}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
-      <section className="page-stack" aria-labelledby="applications-heading">
-        <h2 id="applications-heading">Заявки команд</h2>
-
-        {GROUPS.map((group) => {
-          const items = registrations.filter((item) => item.status === group.status);
-          return (
-            <div key={group.status} className="panel">
-              <div className="group-heading">
-                <h3>{group.title}</h3>
-                <span className="muted">{items.length}</span>
-              </div>
-
-              {items.length === 0 ? (
-                <p className="muted">{group.empty}</p>
-              ) : (
-                <div className="registration-list">
-                  {items.map((registration) => (
-                    <RegistrationCard
-                      key={registration.id}
-                      registration={registration}
-                      isRegistrationOpen={isRegistrationOpen}
-                      isFull={isFull}
-                      isBusy={busyId === registration.id}
-                      error={cardErrors[registration.id]}
-                      onDecide={handleDecide}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </section>
-
-      <div className="panel">
-        <h2>Матчи</h2>
-        {tournament.status === "closed" ? (
-          <div className="close-registration-block">
-            <p className="muted">Регистрация закрыта. Можно построить сетку и запустить турнир.</p>
-            {!confirmStart ? (
-              <button
-                type="button"
-                className="button"
-                disabled={starting}
-                onClick={() => setConfirmStart(true)}
-              >
-                Запустить турнир
-              </button>
             ) : (
               <div className="confirm-box" role="region" aria-label="Подтверждение запуска">
-                <p>Построить сетку из подтверждённых команд и запустить турнир?</p>
+                <strong>Запустить турнир?</strong>
+                <p>
+                  Сетка на {places} мест, {approved.length} {teamsWord(approved.length)}.{" "}
+                  {byes > 0 &&
+                    `${byes} ${teamsWord(byes)} ${plural(byes, ["пройдёт", "пройдут", "пройдут"])} первый раунд без игры. `}
+                  Отменить запуск нельзя.
+                </p>
                 <div className="confirm-actions">
                   <button
                     type="button"
-                    className="button button-small"
-                    disabled={starting}
-                    onClick={handleStartTournament}
+                    className="button"
+                    disabled={working}
+                    onClick={() => act("start")}
                   >
-                    {starting ? "Запускаем…" : "Подтвердить запуск"}
+                    {working ? "Запускаем…" : "Запустить"}
                   </button>
                   <button
                     type="button"
-                    className="button button-secondary button-small"
-                    disabled={starting}
-                    onClick={() => setConfirmStart(false)}
+                    className="button button-secondary"
+                    disabled={working}
+                    onClick={() => setConfirm(null)}
                   >
                     Отмена
                   </button>
                 </div>
               </div>
+            ))}
+          {actionError && (
+            <p className="error-message" role="alert">
+              {actionError}
+            </p>
+          )}
+        </section>
+      )}
+
+      {(tournament.status === "running" || tournament.status === "finished") && (
+        <section className="panel" aria-labelledby="matches-heading">
+          <h2 id="matches-heading">Счёт матчей</h2>
+          <MatchResultEditor
+            matches={tournament.matches ?? []}
+            teams={tournament.teams ?? []}
+            onUpdated={setTournament}
+          />
+        </section>
+      )}
+
+      {(isOpen || tournament.status === "closed") && (
+        <>
+          <section className="panel" aria-labelledby="pending-heading">
+            <div className="panel-heading">
+              <h2 id="pending-heading">Ждут решения</h2>
+              <span className="muted">{pending.length}</span>
+            </div>
+            {pending.length ? (
+              <div className="application-list">
+                {pending.map((registration) => (
+                  <article className="application" key={registration.id}>
+                    <div className="application-head">
+                      <TeamAvatar name={registration.team.name} />
+                      <div className="application-title">
+                        <Link href={`/teams/${registration.team.id}`}>
+                          {registration.team.name}
+                        </Link>
+                        <span className="muted">Капитан {captainName(registration)}</span>
+                      </div>
+                      {isOpen && (
+                        <div className="application-actions">
+                          <button
+                            type="button"
+                            className="button button-small"
+                            disabled={isFull || busyId === registration.id}
+                            title={isFull ? "Все места заняты" : undefined}
+                            onClick={() => decide(registration.id, "approved")}
+                          >
+                            Подтвердить
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary button-small"
+                            disabled={busyId === registration.id}
+                            onClick={() => decide(registration.id, "rejected")}
+                          >
+                            Отклонить
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <Roster members={registration.members} />
+                    {isOpen && isFull && <p className="muted">Все места заняты</p>}
+                    {cardErrors[registration.id] && (
+                      <p className="error-message" role="alert">
+                        {cardErrors[registration.id]}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="manage-empty">
+                <p className="muted">
+                  Новых заявок нет. Пригласите капитанов — пришлите им ссылку на турнир.
+                </p>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={copyLink}
+                >
+                  {copied ? "Ссылка скопирована" : "Копировать ссылку"}
+                </button>
+              </div>
             )}
-            {startError && (
-              <p className="error-message" role="alert">
-                {startError}
-              </p>
+          </section>
+
+          <section className="panel" aria-labelledby="approved-heading">
+            <div className="panel-heading">
+              <h2 id="approved-heading">Подтверждены</h2>
+              <span className="muted">{approved.length}</span>
+            </div>
+            {approved.length ? (
+              <ul className="decided-list">
+                {approved.map((registration) => (
+                  <li key={registration.id}>
+                    <Link href={`/teams/${registration.team.id}`}>{registration.team.name}</Link>
+                    <span className="muted">Капитан {captainName(registration)}</span>
+                    {isOpen && (
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        disabled={busyId === registration.id}
+                        onClick={() => decide(registration.id, "rejected")}
+                      >
+                        Отклонить
+                      </button>
+                    )}
+                    {cardErrors[registration.id] && (
+                      <p className="error-message" role="alert">
+                        {cardErrors[registration.id]}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">Подтверждённых команд пока нет.</p>
             )}
-          </div>
-        ) : tournament.status === "registration" || tournament.status === "draft" ? (
-          <p className="muted">Закройте регистрацию, чтобы перейти к запуску турнира.</p>
-        ) : (
-          <>
-            <MatchResultEditor
-              matches={tournament.matches ?? []}
-              teams={tournament.teams ?? []}
-              onUpdated={setTournament}
-            />
-            {tournament.status === "finished" && (
-              <p className="success-notice" role="status">
-                Турнир завершён. Все результаты сохранены.
-              </p>
-            )}
-          </>
-        )}
-      </div>
+          </section>
+
+          {rejected.length > 0 && (
+            <section className="panel" aria-labelledby="rejected-heading">
+              <h2 id="rejected-heading">Отклонены · {rejected.length}</h2>
+              <ul className="decided-list">
+                {rejected.map((registration) => (
+                  <li key={registration.id}>
+                    <span className="is-dim">{registration.team.name}</span>
+                    <span className="muted">· капитан {captainName(registration)}</span>
+                    {isOpen && (
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        disabled={isFull || busyId === registration.id}
+                        onClick={() => decide(registration.id, "approved")}
+                      >
+                        Вернуть и подтвердить
+                      </button>
+                    )}
+                    {cardErrors[registration.id] && (
+                      <p className="error-message" role="alert">
+                        {cardErrors[registration.id]}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
     </section>
   );
 }
