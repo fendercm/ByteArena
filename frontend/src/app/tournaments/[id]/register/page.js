@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import FormAside from "@/components/FormAside";
+import { LoginRequired } from "@/components/PageMessage";
 import RosterField, { PlayerAvatar } from "@/components/RosterField";
 import { api } from "@/lib/api";
-import { discordLoginUrl } from "@/lib/auth";
+import { shortDate } from "@/lib/dates";
+import { gameInfo } from "@/lib/games";
 import "../../tournaments.css";
 import "./registration.css";
 
@@ -46,7 +49,9 @@ export default function TournamentRegisterPage({ params }) {
   const [name, setName] = useState("");
   const [members, setMembers] = useState(() => slots.map(() => ({ nickname: "", player: null })));
   const [errors, setErrors] = useState({});
-  const [error, setError] = useState("");
+  // ошибка отправки: { title, text, link } — показывается плашкой над кнопкой
+  const [error, setError] = useState(null);
+  const [tournament, setTournament] = useState(null);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const inFlight = useRef(false);
@@ -54,10 +59,37 @@ export default function TournamentRegisterPage({ params }) {
   const tournamentId = id;
   const back = `/tournaments/${encodeURIComponent(tournamentId)}`;
 
+  // турнир — для карточки справа и проверки перед созданием команды
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getTournament(tournamentId, controller.signal).then(
+      (data) => !controller.signal.aborted && setTournament(data),
+      () => {},
+    );
+    return () => controller.abort();
+  }, [tournamentId]);
+
+  // Отказ при отправке: регистрацию закрыли или места заняли, пока заполняли форму
+  function refusal(message) {
+    if (message === "Регистрация закрыта")
+      return {
+        title: "Регистрация уже закрыта",
+        text: "Организатор закрыл приём заявок, пока вы заполняли форму. Заявку уже не примут.",
+        link: true,
+      };
+    if (message === "Мест нет")
+      return {
+        title: "Мест нет",
+        text: "Пока вы заполняли форму, все места заняли.",
+        link: true,
+      };
+    return { title: "Заявка не отправлена", text: message };
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (inFlight.current || !user) return;
-    setError("");
+    setError(null);
     const cleanName = name.trim();
     const nextErrors = validate(cleanName, members, user);
     setErrors(nextErrors);
@@ -83,13 +115,13 @@ export default function TournamentRegisterPage({ params }) {
       if (createdTeam.current?.key !== key) {
         // Команда создаётся до заявки, поэтому сначала проверяем, что заявку ещё примут:
         // иначе после отказа в базе осталась бы лишняя команда.
-        const tournament = await api.getTournament(tournamentId);
-        if (tournament.status !== "registration") {
-          setError("Регистрация закрыта");
+        const current = await api.getTournament(tournamentId);
+        if (current.status !== "registration") {
+          setError(refusal("Регистрация закрыта"));
           return;
         }
-        if (tournament.teams_count >= tournament.max_teams) {
-          setError("Мест нет");
+        if (current.teams_count >= current.max_teams) {
+          setError(refusal("Мест нет"));
           return;
         }
         const team = await api.createTeam(data);
@@ -98,7 +130,11 @@ export default function TournamentRegisterPage({ params }) {
       await api.registerTeam(tournamentId, createdTeam.current.id);
       setSubmitted(true);
     } catch (failure) {
-      setError(failure.status ? failure.message : "Не удалось отправить заявку. Попробуйте снова.");
+      setError(
+        failure.status
+          ? refusal(failure.message)
+          : { title: "Нет связи", text: "Не удалось отправить заявку. Попробуйте снова." },
+      );
       if (failure.status === 401) refresh();
     } finally {
       inFlight.current = false;
@@ -124,39 +160,72 @@ export default function TournamentRegisterPage({ params }) {
     );
   }
 
-  return (
-    <section className="tournament-page page-stack team-registration">
-      <div>
-        <Link className="back-link" href={back}>
-          ← К турниру
-        </Link>
-        <h1>Регистрация команды</h1>
-      </div>
-      {submitted ? (
-        <div className="panel compact-panel">
-          <h2>Заявка отправлена</h2>
-          <p>Организатор рассмотрит её до начала турнира.</p>
-          <Link className="button" href={back}>
-            Вернуться на турнир
-          </Link>
-        </div>
-      ) : loading ? (
-        <p role="status">Проверяем вход…</p>
-      ) : authError ? (
-        <div className="panel compact-panel" role="alert">
+  const game = gameInfo(tournament?.game);
+  const aside = tournament && (
+    <FormAside
+      heading="Турнир"
+      badge={
+        <span className={`badge badge-${tournament.status}`}>
+          {tournament.status === "registration" ? "Регистрация" : "Регистрация закрыта"}
+        </span>
+      }
+      title={tournament.title}
+      meta={[shortDate(tournament.starts_at), game.short, game.format].filter(Boolean).join(" · ")}
+      tournament={tournament}
+      steps={[
+        "Организатор рассмотрит её до начала турнира.",
+        "Статус заявки будет на странице турнира и команды.",
+        "После старта команда появится в сетке.",
+      ]}
+    />
+  );
+
+  if (loading) return <p role="status">Проверяем вход…</p>;
+  if (authError)
+    return (
+      <section className="tournament-page page-stack">
+        <div className="notice notice-error" role="alert">
           <p>{authError}</p>
-          <button type="button" className="button" onClick={refresh}>
+          <button type="button" className="button button-secondary button-small" onClick={refresh}>
             Повторить
           </button>
         </div>
-      ) : !user ? (
-        <div className="panel compact-panel">
-          <p>Войдите через Discord, чтобы зарегистрировать команду.</p>
-          <a className="button" href={discordLoginUrl}>
-            Войти через Discord
-          </a>
+      </section>
+    );
+  if (!user) return <LoginRequired title="Войдите, чтобы подать заявку" />;
+
+  if (submitted)
+    return (
+      <section className="tournament-page page-stack">
+        <div className="empty-state">
+          <h1 className="empty-title">Заявка отправлена</h1>
+          <p>
+            {name.trim()} ждут решения организатора{tournament ? ` ${tournament.title}` : ""}.
+            Статус будет на странице турнира и в профиле команды.
+          </p>
+          <div className="empty-state-actions">
+            <Link className="button" href={back}>
+              Вернуться к турниру
+            </Link>
+            {createdTeam.current && (
+              <Link className="button button-secondary" href={`/teams/${createdTeam.current.id}`}>
+                Профиль команды
+              </Link>
+            )}
+          </div>
         </div>
-      ) : (
+      </section>
+    );
+
+  return (
+    <section className="tournament-page page-stack team-registration">
+      <Link className="back-link" href={back}>
+        ← {tournament?.title ?? "К турниру"}
+      </Link>
+      <div className="form-intro">
+        <h1>Заявка команды</h1>
+      </div>
+      <div className="form-layout">
         <form className="panel tournament-form" onSubmit={submit} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>
             <legend className="sr-only">Данные команды</legend>
@@ -170,44 +239,63 @@ export default function TournamentRegisterPage({ params }) {
                   setErrors((current) => ({ ...current, name: undefined }));
                 }}
                 required
+                placeholder="Night Wolves"
                 aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? "name-error" : undefined}
+                aria-describedby={errors.name ? "name-error" : "name-hint"}
               />
-              {errors.name && (
+              {errors.name ? (
                 <p className="field-error" id="name-error">
                   {errors.name}
                 </p>
+              ) : (
+                <p className="field-hint" id="name-hint">
+                  Название — от 2 до 32 символов
+                </p>
               )}
             </div>
-            <p className="roster-player">
-              <PlayerAvatar player={user} /> <strong>{user.nickname}</strong> · Капитан
-            </p>
-            <div className="field">
-              <h2>Основной состав</h2>
-              <p className="muted">Выберите игрока из подсказок или введите ник вручную.</p>
+            <div className="roster-group">
+              <h2 className="roster-group-title">Основной состав</h2>
+              <p className="muted">Введите 2 первые буквы ника — подскажем игроков с сайта</p>
+              <div className="field">
+                <span className="field-label">Капитан</span>
+                <div className="roster-input is-static">
+                  <PlayerAvatar player={user} />
+                  <strong>{user.nickname}</strong>
+                  <span className="roster-status is-online">это вы</span>
+                </div>
+              </div>
               <div className="form-row">{slots.slice(0, 4).map(renderMember)}</div>
             </div>
-            <div className="field">
-              <h2>
-                Запасные <span className="muted">(необязательно)</span>
+            <div className="roster-group">
+              <h2 className="roster-group-title">
+                Запасные <span className="muted">· необязательно</span>
               </h2>
               <div className="form-row">
                 {slots.slice(4).map((slot, index) => renderMember(slot, index + 4))}
               </div>
             </div>
           </fieldset>
-          <div className="form-actions">
-            {error && (
-              <p className="error-message" role="alert">
-                {error}
+          {error && (
+            <div className="notice notice-error" role="alert">
+              <p>
+                <strong>{error.title}</strong> {error.text}
               </p>
-            )}
-            <button className="button" type="submit" disabled={pending}>
+              {error.link && (
+                <Link className="button button-secondary button-small" href="/">
+                  Ближайшие турниры
+                </Link>
+              )}
+            </div>
+          )}
+          <div className="form-actions">
+            <span className="muted">5 основных и до 2 запасных</span>
+            <button className="button button-large" type="submit" disabled={pending}>
               {pending ? "Отправляем…" : "Подать заявку"}
             </button>
           </div>
         </form>
-      )}
+        {aside}
+      </div>
     </section>
   );
 }

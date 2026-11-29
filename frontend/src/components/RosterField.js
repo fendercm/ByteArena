@@ -1,29 +1,30 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import TeamAvatar from "@/components/TeamAvatar";
 import { api } from "@/lib/api";
 
 export function PlayerAvatar({ player }) {
   const [failed, setFailed] = useState(null);
-  return (
-    <span className="header-avatar" aria-hidden="true">
-      {player.avatar_url && player.avatar_url !== failed ? (
-        <Image
-          src={player.avatar_url}
-          alt=""
-          width={24}
-          height={24}
-          unoptimized
-          onError={() => setFailed(player.avatar_url)}
-        />
-      ) : (
-        Array.from(player.nickname)[0]?.toUpperCase() || "?"
-      )}
+  return player.avatar_url && player.avatar_url !== failed ? (
+    <span className="avatar avatar-sm" aria-hidden="true">
+      <Image
+        src={player.avatar_url}
+        alt=""
+        width={34}
+        height={34}
+        unoptimized
+        onError={() => setFailed(player.avatar_url)}
+      />
     </span>
+  ) : (
+    <TeamAvatar name={player.nickname} size="sm" />
   );
 }
 
+// Поле игрока: ник с подсказками игроков сайта. Выбранный игрок — «на сайте»,
+// введённый вручную — «не на сайте», такого игрока можно будет привязать позже
 export default function RosterField({ id, label, member, onChange, error, captainId, required }) {
   const query = member.nickname.trim();
   const [search, setSearch] = useState(null);
@@ -50,53 +51,80 @@ export default function RosterField({ id, label, member, onChange, error, captai
 
   const result =
     active && !member.player && query.length >= 2 && search?.query === query ? search : null;
+  const open = Boolean(result?.players);
+  const listId = `${id}-list`;
+
   return (
     <div
-      className="field"
+      className="field roster-field"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setActive(false);
       }}
     >
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        value={member.nickname}
-        onFocus={() => setActive(true)}
-        onChange={(event) => {
-          setSearch(null);
-          setActive(true);
-          onChange({ nickname: event.target.value, player: null });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setActive(false);
-        }}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        autoComplete="off"
-        required={required}
-      />
-      {member.player && (
-        <p className="roster-player">
-          <PlayerAvatar player={member.player} /> ✓ На сайте
-        </p>
-      )}
-      {result?.players?.length > 0 && (
-        <ul className="roster-suggestions" aria-label={`Подсказки: ${label}`}>
+      <div className={`roster-input${open ? " is-open" : ""}${error ? " is-invalid" : ""}`}>
+        {member.player ? (
+          <PlayerAvatar player={member.player} />
+        ) : query ? (
+          <TeamAvatar name={query} size="sm" dashed />
+        ) : null}
+        <input
+          id={id}
+          value={member.nickname}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-autocomplete="list"
+          onFocus={() => setActive(true)}
+          onChange={(event) => {
+            setSearch(null);
+            setActive(true);
+            onChange({ nickname: event.target.value, player: null });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setActive(false);
+          }}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          autoComplete="off"
+          required={required}
+        />
+        {member.player ? (
+          <span className="roster-status is-online">на сайте</span>
+        ) : query ? (
+          <span className="roster-status">не на сайте</span>
+        ) : null}
+      </div>
+      {open && (
+        <ul id={listId} className="roster-suggestions" aria-label={`Подсказки: ${label}`}>
           {result.players.map((player) => (
             <li key={player.id}>
               <button
                 type="button"
-                className="button button-secondary"
                 onClick={() => {
                   onChange({ nickname: player.nickname, player });
                   setActive(false);
                   document.getElementById(id)?.focus();
                 }}
               >
-                <PlayerAvatar player={player} /> {player.nickname}
+                <PlayerAvatar player={player} />
+                <span className="roster-suggestion-name">{player.nickname}</span>
+                <span className="muted">{player.team ? player.team.name : "без команды"}</span>
               </button>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              className="roster-suggestion-manual"
+              onClick={() => {
+                setActive(false);
+                document.getElementById(id)?.focus();
+              }}
+            >
+              Добавить «{query}» без профиля на сайте
+            </button>
+          </li>
         </ul>
       )}
       {result?.unavailable && <p className="muted">Поиск недоступен. Можно ввести ник вручную.</p>}

@@ -4,10 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import FormAside from "@/components/FormAside";
+import { LoginRequired } from "@/components/PageMessage";
+import { rememberCreateReturn } from "@/components/TournamentLoginLink";
 import { api, fieldErrors } from "@/lib/api";
+import { moscowDate } from "@/lib/dates";
 import { defaultGame, gameInfo } from "@/lib/games";
-import TournamentLoginLink from "@/components/TournamentLoginLink";
 import "../tournaments.css";
+
+const rounds = { 4: "2 раунда", 8: "3 раунда", 16: "4 раунда" };
 
 const initial = { title: "", starts_at: "", max_teams: 8, rules: "" };
 const storageKey = "bytearena-tournament-draft";
@@ -125,44 +130,68 @@ export default function CreateTournamentPage() {
     };
   }
 
-  return (
-    <section className="tournament-page page-stack">
-      <div>
-        <Link className="back-link" href="/">
-          ← Турниры
-        </Link>
-        <h1>Создать турнир</h1>
-      </div>
-      {loading || !ready ? (
-        <p role="status" className="muted">
-          Проверяем вход…
-        </p>
-      ) : authError ? (
-        <div className="panel compact-panel" role="alert">
+  // дата и время вводятся отдельно, но в черновике хранятся одной строкой YYYY-MM-DDTHH:MM
+  const [date = "", time = ""] = values.starts_at.split("T");
+  function updateStart(part, value) {
+    const next = part === "date" ? `${value}T${time}` : `${date}T${value}`;
+    setValues((current) => ({ ...current, starts_at: next }));
+    setErrors((current) => ({ ...current, starts_at: undefined }));
+    setError("");
+  }
+  const preview = new Date(`${values.starts_at}:00+03:00`);
+  let previewDate = "Дата · время";
+  if (date && time && Number.isFinite(preview.getTime())) {
+    const at = moscowDate(preview);
+    previewDate = `${at.day} ${at.month}, ${at.weekday} · ${at.time}`;
+  }
+  const game = gameInfo(defaultGame);
+
+  if (loading || !ready)
+    return (
+      <p role="status" className="muted">
+        Проверяем вход…
+      </p>
+    );
+  if (authError)
+    return (
+      <section className="tournament-page page-stack">
+        <div className="notice notice-error" role="alert">
           <p>{authError}</p>
-          <button className="button" onClick={refresh}>
+          <button className="button button-secondary button-small" onClick={refresh}>
             Повторить
           </button>
         </div>
-      ) : !user || requiresLogin ? (
-        <div className="panel compact-panel">
-          <h2>Сначала войдите</h2>
-          <p className="muted">Создавать турниры могут пользователи, вошедшие через Discord.</p>
-          {error && (
-            <p role="alert" className="error-message">
-              {error}
-            </p>
-          )}
-          <TournamentLoginLink />
-        </div>
-      ) : (
+      </section>
+    );
+  if (requiresLogin)
+    return (
+      <LoginRequired
+        eyebrow="Черновик сохранён"
+        title="Войдите ещё раз, чтобы создать турнир"
+        text="Сессия истекла. Всё, что вы заполнили, осталось в этой вкладке — после входа форма вернётся."
+        onLogin={rememberCreateReturn}
+      />
+    );
+  if (!user)
+    return <LoginRequired title="Войдите, чтобы создать турнир" onLogin={rememberCreateReturn} />;
+
+  return (
+    <section className="tournament-page page-stack">
+      <Link className="back-link" href="/">
+        ← Турниры
+      </Link>
+      <div className="form-intro">
+        <h1>Создать турнир</h1>
+        <p className="soft">
+          После создания откроется страница турнира — останется поделиться ссылкой.
+        </p>
+      </div>
+      <div className="form-layout">
         <form className="panel tournament-form" onSubmit={submit} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>
             <legend className="sr-only">Параметры турнира</legend>
             <div className="field">
-              <label htmlFor="title">
-                Название турнира <span className="muted">*</span>
-              </label>
+              <label htmlFor="title">Название турнира</label>
               <input
                 {...fieldProps("title")}
                 maxLength={128}
@@ -176,36 +205,71 @@ export default function CreateTournamentPage() {
                 </p>
               )}
             </div>
+            <div className="field">
+              <label htmlFor="game">Игра</label>
+              <select id="game" disabled value={defaultGame}>
+                <option value={defaultGame}>
+                  {[game.name, game.format].filter(Boolean).join(" · ")}
+                </option>
+              </select>
+            </div>
             <div className="form-row">
               <div className="field">
-                <label htmlFor="starts_at">
-                  Дата и время начала · МСК <span className="muted">*</span>
-                </label>
-                <input {...fieldProps("starts_at")} type="datetime-local" required />
-                {errors.starts_at && (
-                  <p className="field-error" id="starts_at-error">
-                    {errors.starts_at}
-                  </p>
-                )}
+                <label htmlFor="starts_at">Дата</label>
+                <input
+                  id="starts_at"
+                  type="date"
+                  value={date}
+                  onChange={(event) => updateStart("date", event.target.value)}
+                  required
+                  aria-invalid={Boolean(errors.starts_at)}
+                  aria-describedby={errors.starts_at ? "starts_at-error" : undefined}
+                />
               </div>
               <div className="field">
-                <label htmlFor="max_teams">
-                  Количество команд <span className="muted">*</span>
-                </label>
-                <select {...fieldProps("max_teams")} required>
-                  {[4, 8, 16].map((count) => (
-                    <option key={count} value={count}>
-                      {count} команд{count === 4 ? "ы" : ""}
-                    </option>
-                  ))}
-                </select>
-                {errors.max_teams && (
-                  <p className="field-error" id="max_teams-error">
-                    {errors.max_teams}
-                  </p>
-                )}
+                <label htmlFor="starts_time">Время начала · МСК</label>
+                <input
+                  id="starts_time"
+                  type="time"
+                  value={time}
+                  onChange={(event) => updateStart("time", event.target.value)}
+                  required
+                  aria-invalid={Boolean(errors.starts_at)}
+                  aria-describedby={errors.starts_at ? "starts_at-error" : undefined}
+                />
               </div>
             </div>
+            {errors.starts_at && (
+              <p className="field-error" id="starts_at-error">
+                {errors.starts_at}
+              </p>
+            )}
+            <fieldset className="choice-field" id="max_teams">
+              <legend>Количество команд</legend>
+              <div className="choice-grid">
+                {[4, 8, 16].map((count) => (
+                  <label
+                    key={count}
+                    className={`choice${values.max_teams === count ? " is-checked" : ""}`}
+                  >
+                    <input
+                      type="radio"
+                      name="max_teams"
+                      value={count}
+                      checked={values.max_teams === count}
+                      onChange={update}
+                    />
+                    <span className="choice-value">{count}</span>
+                    <span className="choice-note">{rounds[count]}</span>
+                  </label>
+                ))}
+              </div>
+              {errors.max_teams && (
+                <p className="field-error" id="max_teams-error">
+                  {errors.max_teams}
+                </p>
+              )}
+            </fieldset>
             <div className="field">
               <label htmlFor="rules">
                 Правила <span className="muted">· необязательно</span>
@@ -228,15 +292,26 @@ export default function CreateTournamentPage() {
             </p>
           )}
           <div className="form-actions">
-            <span className="muted">
-              {gameInfo(defaultGame).short} · время указано по Москве (UTC+3)
-            </span>
-            <button className="button" type="submit" disabled={pending}>
+            <span className="muted">Черновик сохраняется в этой вкладке</span>
+            <button className="button button-large" type="submit" disabled={pending}>
               {pending ? "Создаём…" : "Создать турнир"}
             </button>
           </div>
         </form>
-      )}
+        <FormAside
+          heading="Так турнир увидят игроки"
+          date={previewDate}
+          badge={<span className="badge badge-registration">Регистрация</span>}
+          title={values.title.trim() || "Название турнира"}
+          meta={[game.short, game.format, "на выбывание"].filter(Boolean).join(" · ")}
+          tournament={{ teams_count: 0, max_teams: values.max_teams }}
+          steps={[
+            "Команды подают заявки, вы подтверждаете или отклоняете их.",
+            "Закрываете регистрацию — от двух подтверждённых команд.",
+            "Запускаете турнир: сетка строится сама, счёт вносите вы.",
+          ]}
+        />
+      </div>
     </section>
   );
 }

@@ -10,7 +10,11 @@ function PageMessage({ eyebrow, title, text, children }) {
         ← Все турниры
       </Link>
       <div className="empty-state">
-        {eyebrow && <p className="page-message-code">{eyebrow}</p>}
+        {eyebrow && (
+          <p className={eyebrow === "404" ? "page-message-code" : "eyebrow page-message-eyebrow"}>
+            {eyebrow}
+          </p>
+        )}
         <h1 className="empty-title">{title}</h1>
         <p>{text}</p>
         <div className="empty-state-actions">{children}</div>
@@ -46,12 +50,14 @@ export function LoadError({ title, onRetry }) {
 }
 
 // «Войдите, чтобы подать заявку», «…чтобы создать турнир», «…чтобы управлять турниром»
-export function LoginRequired({ title, onLogin }) {
+export function LoginRequired({
+  title,
+  onLogin,
+  eyebrow,
+  text = "Нужен только аккаунт Discord — отдельный пароль не понадобится.",
+}) {
   return (
-    <PageMessage
-      title={title}
-      text="Нужен только аккаунт Discord — отдельный пароль не понадобится."
-    >
+    <PageMessage eyebrow={eyebrow} title={title} text={text}>
       <a className="button" href={discordLoginUrl} onClick={onLogin}>
         Войти через Discord
       </a>
