@@ -101,3 +101,14 @@ export function tournamentStage(tournament) {
   const round = Math.min(...open.map((match) => match.round));
   return { round, label: roundName(round, total) };
 }
+
+// Следующий матч команды: { match, opponentId } или null, если играть больше нечего.
+// teamId брать из заявки на этот турнир (api.getMyRegistration(...).team_id), а не из /me:
+// у игрока может быть несколько команд. opponentId = null — соперник ещё не определён.
+export function nextMatch(teamId, matches) {
+  const match = matches
+    .filter((item) => hasTeam(item, teamId) && item.status !== "finished")
+    .sort((a, b) => a.round - b.round || a.position - b.position)[0];
+  if (!match) return null;
+  return { match, opponentId: match.team1_id === teamId ? match.team2_id : match.team1_id };
+}

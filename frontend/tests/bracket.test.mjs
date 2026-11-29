@@ -3,9 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const source = await readFile(new URL("../src/lib/bracket.js", import.meta.url), "utf8");
-const { emptySlotLabel, getChampion, roundName, teamStatus, tournamentStage } = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
-);
+const { emptySlotLabel, getChampion, roundName, teamStatus, tournamentStage, nextMatch } =
+  await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 
 test("empty slots use source round.position, never database IDs or input order", () => {
   const final = { id: 830, round: 3, position: 1, status: "scheduled" };
@@ -162,4 +161,13 @@ test("tournament stage is the earliest round with unplayed matches", () => {
     tournamentStage({ status: "finished", matches: finalLeft }).label,
     "Турнир завершён",
   );
+});
+
+test("next match of a team, with the opponent when known", () => {
+  assert.deepEqual(nextMatch(3, semis()), { match: semis()[1], opponentId: 4 });
+
+  const waiting = semis({ 11: { winner_id: 1, status: "finished" }, 21: { team1_id: 1 } });
+  assert.deepEqual(nextMatch(1, waiting), { match: waiting[2], opponentId: null });
+  assert.equal(nextMatch(2, waiting), null); // выбыли
+  assert.equal(nextMatch(99, waiting), null); // не в сетке
 });
