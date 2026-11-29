@@ -21,7 +21,7 @@ export const homeTournaments = [
   {
     id: 25,
     title: "Weekend Cup #25",
-    starts_at: "2026-11-14T19:00:00+03:00",
+    starts_at: "2026-12-05T19:00:00+03:00",
     game: "cs2",
     status: "registration",
     teams_count: 6,
@@ -30,7 +30,7 @@ export const homeTournaments = [
   {
     id: 27,
     title: "Rookie Rush",
-    starts_at: "2026-11-15T18:00:00+03:00",
+    starts_at: "2026-12-06T18:00:00+03:00",
     game: "cs2",
     status: "registration",
     teams_count: 6,
@@ -39,7 +39,7 @@ export const homeTournaments = [
   {
     id: 28,
     title: "November Open",
-    starts_at: "2026-11-21T19:00:00+03:00",
+    starts_at: "2026-12-12T19:00:00+03:00",
     game: "cs2",
     status: "registration",
     teams_count: 6,
@@ -48,10 +48,19 @@ export const homeTournaments = [
   {
     id: 29,
     title: "November Showdown",
-    starts_at: "2026-11-28T18:00:00+03:00",
+    starts_at: "2026-12-03T18:00:00+03:00",
     game: "cs2",
     status: "closed",
     teams_count: 4,
+    max_teams: 8,
+  },
+  {
+    id: 21,
+    title: "October Open",
+    starts_at: "2026-10-25T18:00:00+03:00",
+    game: "cs2",
+    status: "finished",
+    teams_count: 8,
     max_teams: 8,
   },
 ];

@@ -380,105 +380,6 @@ textarea:focus-visible {
   outline: 2px solid var(--color-error);
   outline-offset: 3px;
 }
-.home-intro p {
-  color: var(--color-muted);
-  margin-top: 12px;
-}
-.intro-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 12px;
-}
-.tournament-sections {
-  margin-top: 40px;
-  display: grid;
-  gap: 24px;
-}
-.tournament-sections > .tournament-sections {
-  margin-top: 0;
-}
-.tournament-skeleton {
-  padding: 24px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-.tournament-skeleton span {
-  display: block;
-  height: 18px;
-  margin-block: 12px;
-  border-radius: var(--radius);
-  background: var(--color-border);
-}
-.tournament-skeleton span:first-child {
-  width: 35%;
-}
-.tournament-skeleton span:last-child {
-  width: 65%;
-}
-.section-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-  min-height: 36px;
-}
-.upcoming-heading {
-  justify-content: space-between;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-}
-.tournament-grid {
-  display: grid;
-  gap: 24px;
-}
-.running-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.upcoming-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.tournament-card {
-  display: block;
-  padding: 16px 24px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  transition: border-color 0.15s;
-}
-.tournament-card:hover {
-  border-color: var(--color-muted);
-}
-.card-top,
-.card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--color-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-.tournament-card h3 {
-  margin-top: 12px;
-}
-.card-date {
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--color-muted);
-  margin-top: 8px;
-}
-.card-bottom {
-  margin-top: 12px;
-}
-.card-bottom strong {
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .badge {
   display: inline-flex;
   align-items: center;
@@ -524,6 +425,10 @@ textarea:focus-visible {
     animation: none;
   }
 }
+.badge-closed {
+  background: #26221e;
+  color: var(--color-warning);
+}
 .badge-finished {
   background: #28282c;
   color: var(--color-muted);
@@ -531,13 +436,93 @@ textarea:focus-visible {
 .empty-state {
   padding: 56px 24px;
   text-align: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
 }
 .empty-state p {
   color: var(--color-muted);
-  margin: 12px 0 24px;
+  margin: 12px auto 24px;
+  max-width: 520px;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+/* Надпись капсом над заголовком: «Ближайший старт», «Организаторам» */
+.eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+/* Серая плашка: «через 2 дня» */
+.chip {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 10%);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Ссылка-действие без рамки: «О турнире →» */
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-soft);
+  font-size: 15px;
+  font-weight: 700;
+}
+.text-link:hover {
+  color: var(--color-text);
+}
+.soft {
+  color: var(--color-text-soft);
+}
+.button-large {
+  min-height: 48px;
+  padding-inline: 22px;
+  font-size: 15px;
+}
+/* Переключатель из двух-трёх кнопок: «Все турниры / Есть места» */
+.segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 6px;
+}
+.segmented button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.segmented button[aria-pressed="true"] {
+  background: #34343a;
+  color: var(--color-text);
+}
+/* Заголовок блока со значком рядом (страница команды) */
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  min-height: 36px;
 }
 .muted {
   color: var(--color-muted);
@@ -596,23 +581,10 @@ textarea:focus-visible {
     height: 30px;
     border-radius: 7px;
   }
-  .upcoming-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 600px) {
   .container {
     width: calc(100% - 32px);
-  }
-  .running-grid,
-  .upcoming-grid {
-    grid-template-columns: 1fr;
-  }
-  .upcoming-heading {
-    flex-wrap: wrap;
-  }
-  .tournament-card {
-    padding: 16px;
   }
   .footer-inner {
     align-items: flex-start;

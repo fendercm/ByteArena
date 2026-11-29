@@ -103,14 +103,17 @@ export function getUserProfile(id) {
   return request(`/users/${encodeURIComponent(id)}`);
 }
 
-export async function getTournaments(status, signal) {
+// statuses — один статус или список: главная берёт все нужные статусы одним запросом
+export async function getTournaments(statuses, signal) {
+  const list = [].concat(statuses);
   if (process.env.NEXT_PUBLIC_API_MOCKS === "true") {
     const { homeTournaments } = await import("@/data/home-tournaments");
-    const items = homeTournaments.filter((tournament) => tournament.status === status);
+    const items = homeTournaments.filter((tournament) => list.includes(tournament.status));
     return { items, total: items.length };
   }
 
-  const data = await request(`/tournaments?status=${encodeURIComponent(status)}`, {
+  const query = new URLSearchParams(list.map((status) => ["status", status]));
+  const data = await request(`/tournaments?${query}`, {
     cache: "no-store",
     signal,
   });
