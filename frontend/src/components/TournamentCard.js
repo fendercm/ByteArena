@@ -57,7 +57,9 @@ export function NextStartCard({ tournament }) {
       </div>
       <div>
         <h2 id="next-start-title" className="next-start-title">
-          {tournament.title}
+          <Link className="card-link" href={`/tournaments/${tournament.id}`}>
+            {tournament.title}
+          </Link>
         </h2>
         <p className="muted next-start-format">
           {formatLine(tournament)} · {tournament.max_teams} команд
@@ -112,20 +114,25 @@ export default function TournamentCard({ tournament }) {
       </div>
       <div>
         <h3 className="upcoming-title">
-          <Link href={`/tournaments/${tournament.id}`}>{tournament.title}</Link>
+          <Link className="card-link" href={`/tournaments/${tournament.id}`}>
+            {tournament.title}
+          </Link>
         </h3>
         <p className="muted upcoming-format">{formatLine(tournament)}</p>
       </div>
       <SeatsBar tournament={tournament} />
-      {open && !full ? (
-        <Link className="button button-secondary" href={`/tournaments/${tournament.id}/register`}>
-          Зарегистрировать команду
-        </Link>
-      ) : (
-        <Link className="button button-secondary" href={`/tournaments/${tournament.id}`}>
-          {open ? "Мест нет" : "Регистрация закрыта"}
-        </Link>
-      )}
+      <div className="upcoming-actions">
+        {open && !full ? (
+          <Link className="button button-secondary" href={`/tournaments/${tournament.id}/register`}>
+            Зарегистрировать команду
+          </Link>
+        ) : (
+          <span className="upcoming-closed">{open ? "Мест нет" : "Регистрация закрыта"}</span>
+        )}
+        <span className="text-link upcoming-more" aria-hidden="true">
+          О турнире →
+        </span>
+      </div>
     </article>
   );
 }

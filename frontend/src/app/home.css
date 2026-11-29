@@ -258,3 +258,53 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Вся карточка турнира — ссылка на его страницу: ссылка заголовка растянута на карточку,
+   а кнопка заявки лежит поверх и ведёт на форму */
+.next-start,
+.upcoming-card {
+  position: relative;
+}
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.card-link:focus-visible {
+  outline: none;
+}
+.card-link:focus-visible::after {
+  outline: 2px solid var(--color-error);
+  outline-offset: 3px;
+}
+.next-start .button,
+.next-start .text-link,
+.upcoming-card .button {
+  position: relative;
+  z-index: 1;
+}
+.next-start:hover,
+.upcoming-card:hover {
+  border-color: rgb(255 255 255 / 24%);
+  cursor: pointer;
+}
+.upcoming-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.upcoming-actions .button {
+  flex: 1 1 200px;
+}
+.upcoming-closed {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.upcoming-more {
+  min-height: 36px;
+  font-size: 14px;
+}
