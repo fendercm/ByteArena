@@ -2425,7 +2425,12 @@
           },
           "game": {
             "type": "string",
-            "const": "cs2",
+            "enum": [
+              "cs2",
+              "dota2",
+              "valorant",
+              "lol"
+            ],
             "title": "Game",
             "default": "cs2"
           },

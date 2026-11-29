@@ -9,6 +9,8 @@ from app.schemas.team import TeamShort
 
 TournamentStatus = Literal["draft", "registration", "closed", "running", "finished"]
 RegistrationStatus = Literal["pending", "approved", "rejected"]
+# Командные игры 5×5: состав из пяти основных и до двух запасных подходит для всех
+GameCode = Literal["cs2", "dota2", "valorant", "lol"]
 
 
 class TournamentCreate(BaseModel):
@@ -19,7 +21,7 @@ class TournamentCreate(BaseModel):
 
     title: str = Field(min_length=1, max_length=128)
     description: str | None = None
-    game: Literal["cs2"] = "cs2"
+    game: GameCode = "cs2"
     starts_at: AwareDatetime
     # сетка на выбывание делится пополам без пропусков раунда только при 4, 8 и 16 командах
     max_teams: Literal[4, 8, 16]

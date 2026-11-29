@@ -64,6 +64,19 @@ def test_create_saves_tournament_with_organizer(logged_in: TestClient, user: Use
     )
 
 
+@pytest.mark.parametrize("game", ["cs2", "dota2", "valorant", "lol"])
+def test_organizer_chooses_game(logged_in: TestClient, game: str) -> None:
+    response = logged_in.post("/tournaments", json={**NEW_TOURNAMENT, "game": game})
+    assert response.status_code == 201
+    assert response.json()["game"] == game
+    assert logged_in.get(f"/tournaments/{response.json()['id']}").json()["game"] == game
+
+
+def test_unknown_game_is_rejected(logged_in: TestClient) -> None:
+    response = logged_in.post("/tournaments", json={**NEW_TOURNAMENT, "game": "chess"})
+    assert response.status_code == 422
+
+
 def test_create_rejects_date_without_timezone(logged_in: TestClient) -> None:
     response = logged_in.post(
         "/tournaments", json={**NEW_TOURNAMENT, "starts_at": "2030-01-01T18:00"}

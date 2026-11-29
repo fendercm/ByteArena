@@ -84,6 +84,7 @@ export function fieldErrors(error) {
       title: "Введите название от 1 до 128 символов",
       starts_at: "Укажите будущую дату и время начала",
       max_teams: "Выберите 4, 8 или 16 команд",
+      game: "Выберите игру из списка",
     };
     errors[field] = messages[field] ?? "Проверьте значение поля";
   }

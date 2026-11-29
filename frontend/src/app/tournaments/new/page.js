@@ -9,12 +9,12 @@ import { LoginRequired } from "@/components/PageMessage";
 import { rememberCreateReturn } from "@/components/TournamentLoginLink";
 import { api, fieldErrors } from "@/lib/api";
 import { moscowDate } from "@/lib/dates";
-import { defaultGame, gameInfo } from "@/lib/games";
+import { defaultGame, gameInfo, games } from "@/lib/games";
 import "../tournaments.css";
 
 const rounds = { 4: "2 раунда", 8: "3 раунда", 16: "4 раунда" };
 
-const initial = { title: "", starts_at: "", max_teams: 8, rules: "" };
+const initial = { title: "", game: defaultGame, starts_at: "", max_teams: 8, rules: "" };
 const storageKey = "bytearena-tournament-draft";
 
 export default function CreateTournamentPage() {
@@ -34,6 +34,7 @@ export default function CreateTournamentPage() {
       if (saved && typeof saved === "object") {
         setValues({
           title: typeof saved.title === "string" ? saved.title : "",
+          game: saved.game in games ? saved.game : defaultGame,
           starts_at: typeof saved.starts_at === "string" ? saved.starts_at : "",
           max_teams: [4, 8, 16].includes(saved.max_teams) ? saved.max_teams : 8,
           rules: typeof saved.rules === "string" ? saved.rules : "",
@@ -91,6 +92,7 @@ export default function CreateTournamentPage() {
     try {
       const tournament = await api.createTournament({
         title: values.title.trim(),
+        game: values.game,
         starts_at: startsAt.toISOString(),
         max_teams: values.max_teams,
         rules: values.rules.trim() || null,
@@ -144,7 +146,7 @@ export default function CreateTournamentPage() {
     const at = moscowDate(preview);
     previewDate = `${at.day} ${at.month}, ${at.weekday} · ${at.time}`;
   }
-  const game = gameInfo(defaultGame);
+  const game = gameInfo(values.game);
 
   if (loading || !ready)
     return (
@@ -207,11 +209,18 @@ export default function CreateTournamentPage() {
             </div>
             <div className="field">
               <label htmlFor="game">Игра</label>
-              <select id="game" disabled value={defaultGame}>
-                <option value={defaultGame}>
-                  {[game.name, game.format].filter(Boolean).join(" · ")}
-                </option>
+              <select {...fieldProps("game")}>
+                {Object.entries(games).map(([code, info]) => (
+                  <option key={code} value={code}>
+                    {[info.name, info.format].filter(Boolean).join(" · ")}
+                  </option>
+                ))}
               </select>
+              {errors.game && (
+                <p className="field-error" id="game-error">
+                  {errors.game}
+                </p>
+              )}
             </div>
             <div className="form-row">
               <div className="field">
