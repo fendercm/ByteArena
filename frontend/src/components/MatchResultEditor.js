@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { roundName } from "@/lib/bracket";
 
 // В матчах из GET /tournaments/{id} только id команд: названия берём из tournament.teams.
 export default function MatchResultEditor({ matches, teams, onUpdated }) {
@@ -55,7 +56,7 @@ export default function MatchResultEditor({ matches, teams, onUpdated }) {
     <div className="manage-matches">
       {rounds.map((round) => (
         <section className="manage-match-round" key={round}>
-          <h3>{round === rounds.at(-1) ? "Финал" : `Раунд ${round}`}</h3>
+          <h3>{roundName(round, rounds.at(-1))}</h3>
           {ordered
             .filter((match) => match.round === round)
             .map((match) => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { emptySlotLabel } from "@/lib/bracket";
+import { emptySlotLabel, roundName } from "@/lib/bracket";
 import "./tournament-matches.css";
 
 const statuses = { scheduled: "Запланирован", live: "Идёт", finished: "Завершён" };
@@ -16,8 +16,12 @@ export default function TournamentMatches({ tournament }) {
     <div className="bracket-scroll" role="region" aria-label="Турнирная сетка" tabIndex={0}>
       <div className="tournament-rounds" style={{ "--round-count": rounds.length }}>
         {rounds.map((round) => (
-          <section key={round} className="tournament-round" aria-label={`Раунд ${round}`}>
-            <h3>{round === rounds.at(-1) ? "Финал" : `Раунд ${round}`}</h3>
+          <section
+            key={round}
+            className="tournament-round"
+            aria-label={roundName(round, rounds.at(-1))}
+          >
+            <h3>{roundName(round, rounds.at(-1))}</h3>
             <ul
               style={{ "--match-count": matches.filter((match) => match.round === round).length }}
             >

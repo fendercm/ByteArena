@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const source = await readFile(new URL("../src/lib/bracket.js", import.meta.url), "utf8");
-const { emptySlotLabel, getChampion } = await import(
+const { emptySlotLabel, getChampion, roundName } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
 );
 
@@ -60,4 +60,15 @@ test("champion is not announced for running or unfinished tournaments", () => {
 
 test("missing team name still retains the champion's correct team link ID", () => {
   assert.deepEqual(getChampion({ ...tournament, teams: [] }), { id: 5, name: "Команда #5" });
+});
+
+test("round names count from the final", () => {
+  // 16 команд: 4 раунда
+  assert.deepEqual(
+    [1, 2, 3, 4].map((round) => roundName(round, 4)),
+    ["1/8 финала", "1/4 финала", "Полуфинал", "Финал"],
+  );
+  // 4 команды: полуфинал и финал; 2 команды: сразу финал
+  assert.deepEqual([roundName(1, 2), roundName(2, 2)], ["Полуфинал", "Финал"]);
+  assert.equal(roundName(1, 1), "Финал");
 });

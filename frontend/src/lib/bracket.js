@@ -31,3 +31,12 @@ export function getChampion(tournament) {
     }
   );
 }
+
+// Название раунда по числу раундов до финала: «1/8 финала», «1/4 финала», «Полуфинал», «Финал».
+// totalRounds — номер последнего раунда; сетка строится целиком при запуске, поэтому он известен.
+export function roundName(round, totalRounds) {
+  const toFinal = totalRounds - round;
+  if (toFinal <= 0) return "Финал";
+  if (toFinal === 1) return "Полуфинал";
+  return `1/${2 ** toFinal} финала`;
+}
