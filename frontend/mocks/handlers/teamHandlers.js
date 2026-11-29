@@ -170,7 +170,14 @@ export const teamHandlers = [
       .filter((user) => user.nickname.toLocaleLowerCase().startsWith(normalized))
       .sort((a, b) => a.nickname.localeCompare(b.nickname))
       .slice(0, 10)
-      .map(({ id, nickname, avatar_url }) => ({ id, nickname, avatar_url }));
+      .map(({ id, nickname, avatar_url }) => {
+        // как на бэке: команда игрока, если их несколько — самая ранняя
+        const membership = teamsData.team_members
+          .filter((member) => member.user_id === id)
+          .sort((a, b) => a.team_id - b.team_id)[0];
+        const team = membership ? findTeam(membership.team_id) : null;
+        return { id, nickname, avatar_url, team: team ? { id: team.id, name: team.name } : null };
+      });
     return HttpResponse.json(matches);
   }),
 

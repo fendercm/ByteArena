@@ -16,7 +16,27 @@ def test_user_search_returns_database_prefix_matches(client, db) -> None:
     response = client.get("/users/search", params={"q": "  aL  "})
     assert response.status_code == 200
     assert [item["nickname"] for item in response.json()] == ["Alfred", "Alpine", "alpha"]
-    assert all(set(item) == {"id", "nickname", "avatar_url"} for item in response.json())
+    assert all(set(item) == {"id", "nickname", "avatar_url", "team"} for item in response.json())
+
+
+def test_user_search_shows_player_team(client, db) -> None:
+    player = User(discord_id="search-team", nickname="Alpha")
+    free_agent = User(discord_id="search-free", nickname="Alpine")
+    db.add_all([player, free_agent])
+    db.flush()
+    team = Team(name="Night Wolves", captain_id=player.id)
+    db.add(team)
+    db.flush()
+    db.add(TeamMember(team_id=team.id, user_id=player.id, nickname="Alpha", role="captain"))
+    db.commit()
+
+    response = client.get("/users/search", params={"q": "alp"})
+
+    assert response.status_code == 200
+    assert {item["nickname"]: item["team"] for item in response.json()} == {
+        "Alpha": {"id": team.id, "name": "Night Wolves"},
+        "Alpine": None,
+    }
 
 
 def test_user_search_escapes_like_wildcards_and_limits_results(client, db) -> None:

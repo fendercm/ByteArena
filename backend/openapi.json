@@ -726,7 +726,7 @@
           "users"
         ],
         "summary": "Поиск игроков",
-        "description": "Подсказки по нику. Для запроса короче двух символов возвращается пустой список.",
+        "description": "Подсказки по нику вместе с командой игрока. Для запроса короче двух символов возвращается пустой список.",
         "operationId": "search_users_users_search_get",
         "parameters": [
           {
@@ -2874,6 +2874,16 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamShort"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
