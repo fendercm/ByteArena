@@ -1,3 +1,5 @@
+// моноширинный шрифт логотипа: из npm, а не с Google Fonts — сервер может их не достать
+import "@fontsource/jetbrains-mono/800.css";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -16,6 +18,11 @@ export default function RootLayout({ children }) {
         {/* MockProvider снаружи: при включённых моках AuthProvider спрашивает /api/me уже у MSW */}
         <MockProvider>
           <AuthProvider>
+            <div className="backdrop" aria-hidden="true">
+              <div className="backdrop-grid" />
+              <div className="backdrop-glow backdrop-glow-top" />
+              <div className="backdrop-glow backdrop-glow-left" />
+            </div>
             <Header />
             <main className="container">{children}</main>
             <Footer />
