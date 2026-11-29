@@ -13,7 +13,8 @@ import { discordLoginUrl } from "@/lib/auth";
 // Какой пункт меню подсветить на текущей странице
 export function navSection(pathname) {
   if (pathname === "/tournaments/new" || pathname.endsWith("/manage")) return "organizer";
-  if (pathname.startsWith("/teams/") || pathname.startsWith("/users/")) return "team";
+  if (pathname === "/my-team" || pathname.startsWith("/teams/") || pathname.startsWith("/users/"))
+    return "team";
   if (
     pathname === "/" ||
     pathname.startsWith("/tournaments/") ||

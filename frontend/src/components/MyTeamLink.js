@@ -17,9 +17,9 @@ export default function MyTeamLink({ children = "Моя команда", ...prop
       </a>
     );
 
-  // /me отдаёт команду игрока; без команды ведём в профиль, там видно «Команда не указана».
+  // /me отдаёт команду игрока; без команды — страница с объяснением, как её завести
   if (user) {
-    const href = user.team ? `/teams/${user.team.id}` : `/users/${user.id}`;
+    const href = user.team ? `/teams/${user.team.id}` : "/my-team";
     return (
       <Link href={href} {...props}>
         {children}
