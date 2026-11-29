@@ -1,0 +1,477 @@
+/* Страницы матча, команды и игрока */
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.profile-page .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  background: rgb(22 22 25 / 86%);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+}
+.panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.panel-title-sub {
+  margin-top: 8px;
+}
+.panel-title-sub h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.panel-title .muted {
+  font-size: 15px;
+}
+.stat-accent {
+  color: #f08089;
+}
+.role-chip {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 8%);
+  color: #dcdce0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.offline-tag {
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  border: 1px solid rgb(255 255 255 / 16%);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Матч */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.versus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 36px 32px 40px;
+  background: radial-gradient(ellipse 60% 120% at 0% 50%, var(--glow-soft), transparent 70%),
+    rgb(22 22 25 / 90%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+.versus-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  font-size: 14px;
+  color: var(--color-text-soft);
+}
+.versus-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.versus-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.versus-side.is-loser,
+.versus-side-empty {
+  color: var(--color-text-soft);
+}
+.versus-side.is-loser .avatar {
+  background: #1f1f23;
+  color: #8a8a92;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+.versus-name {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.1;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.versus-side-empty .versus-name {
+  font-size: 18px;
+  color: var(--color-muted);
+}
+.result-chip {
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 6%);
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.result-win {
+  background: #15291f;
+  color: #7fd1a4;
+}
+.versus-score {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: clamp(56px, 9vw, 104px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.versus-colon {
+  font-size: 0.54em;
+  color: #5a5a62;
+}
+.versus-score .is-dim {
+  color: #7a7a82;
+}
+.versus-note {
+  text-align: center;
+}
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+}
+.profile-page .roster-panel {
+  gap: 14px;
+  padding: 24px 28px;
+}
+.roster-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.roster-panel-head h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.roster-panel-head .muted {
+  font-size: 13px;
+}
+.line-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line-list li {
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+.line-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.line-list-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.line-list-row .muted {
+  font-size: 13px;
+}
+.next-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 20px 28px;
+  background: rgb(22 22 25 / 86%);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+}
+.next-match-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-match-text strong {
+  font-size: 20px;
+}
+.next-match-text .soft {
+  font-size: 14px;
+}
+
+/* Команда */
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px 48px;
+}
+.identity-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px 28px;
+}
+.identity-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.identity-title {
+  font-size: clamp(36px, 5vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.identity-sub {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--color-text-soft);
+  font-size: 15px;
+}
+.identity-sub strong {
+  color: var(--color-text);
+}
+.identity-stats {
+  margin: 0;
+  min-width: min(360px, 100%);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.identity-stats dd {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.member-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.member-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: rgb(255 255 255 / 4%);
+  border: 1px solid transparent;
+}
+a.member-tile:hover {
+  border-color: rgb(255 255 255 / 20%);
+}
+.member-tile.is-captain {
+  border-color: rgb(255 255 255 / 14%);
+}
+.member-tile.is-sub {
+  background: rgb(255 255 255 / 2%);
+  border-color: rgb(255 255 255 / 6%);
+}
+.member-tile .avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+.member-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.member-text strong {
+  overflow-wrap: anywhere;
+}
+.member-role {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.member-role.is-captain {
+  color: #f08089;
+  font-weight: 700;
+}
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history > li {
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 16px 0;
+}
+.history > li.history-row {
+  padding: 16px 0;
+}
+.history-title {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.history-title a,
+.history-title strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+.history-title .muted {
+  font-size: 14px;
+}
+.history-note {
+  flex: 0 0 200px;
+  font-size: 15px;
+}
+.result-champion {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f08089;
+}
+.result-champion .brand-mark,
+.result-badge .brand-mark {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+}
+
+/* Игрок */
+.player-page {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px;
+  padding-top: 16px;
+}
+.player-card {
+  flex: 1 1 320px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 32px 28px;
+  background: linear-gradient(160deg, var(--glow-soft) 0%, rgb(26 26 29 / 0%) 55%),
+    var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+.player-card .avatar-xl {
+  width: 120px;
+  height: 120px;
+  border-radius: 24px;
+  font-size: 52px;
+}
+.player-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.player-card .identity-title {
+  font-size: 48px;
+}
+.player-team {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid var(--color-border-soft);
+}
+.player-team-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.player-team-text .muted {
+  font-size: 13px;
+}
+.player-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.player-main .stat-strip {
+  margin: 0;
+}
+.player-main .stat-strip > div {
+  padding: 18px 20px;
+}
+.player-main .stat-strip dd {
+  font-size: 32px;
+  line-height: 1.1;
+}
+.result-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 6%);
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.result-badge-champion {
+  background: #2d191d;
+  border: 1px solid var(--color-accent);
+  color: var(--color-text);
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .versus {
+    padding: 24px 16px 28px;
+  }
+  .versus-grid {
+    gap: 12px;
+  }
+  .versus-score {
+    gap: 8px;
+  }
+  .profile-page .panel {
+    padding: 20px;
+  }
+  .identity-stats {
+    min-width: 100%;
+  }
+  .history-note {
+    flex-basis: auto;
+  }
+  .player-card {
+    max-width: none;
+  }
+}

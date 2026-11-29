@@ -1,153 +1,128 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { use, useEffect, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { BrandMark } from "@/components/Brand";
+import { LoadError, NotFound } from "@/components/PageMessage";
+import TeamAvatar from "@/components/TeamAvatar";
 import { getUserProfile } from "@/lib/api";
+import { resultText } from "@/lib/results";
+import "@/app/profiles.css";
+
+function ResultBadge({ tournament }) {
+  const { kind, text } = resultText(tournament);
+  if (kind === "champion")
+    return (
+      <span className="result-badge result-badge-champion">
+        <BrandMark />
+        Чемпион
+      </span>
+    );
+  if (kind === "playing") return <span className="badge badge-running">{text}</span>;
+  if (kind === "eliminated") return <span className="result-badge">{text}</span>;
+  return null;
+}
 
 export default function UserPage({ params }) {
   const { id } = use(params);
+  const { user: me } = useAuth();
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function loadProfile() {
-      setLoading(true);
-      setNotFound(false);
-      setError(false);
-      setUser(null);
-
-      try {
-        const data = await getUserProfile(id);
-
-        if (!cancelled) setUser(data);
-      } catch (err) {
-        console.error("Profile loading error:", err);
-
-        if (!cancelled) {
-          if (err.status === 404) {
-            setNotFound(true);
-          } else {
-            setError(true);
-          }
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    loadProfile();
-
+    setUser(null);
+    setError(null);
+    getUserProfile(id).then(
+      (data) => !cancelled && setUser(data),
+      (err) => !cancelled && setError(err),
+    );
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, attempt]);
 
-  if (loading) {
-    return (
-      <section>
-        <p>Загрузка профиля...</p>
-      </section>
+  if (error)
+    return error.status === 404 ? (
+      <NotFound title="Игрок не найден" />
+    ) : (
+      <LoadError title="Не удалось загрузить профиль" onRetry={() => setAttempt((n) => n + 1)} />
     );
-  }
+  if (!user) return <p role="status">Загружаем профиль…</p>;
 
-  if (notFound) {
-    return (
-      <section>
-        <h1>Игрок не найден</h1>
-      </section>
-    );
-  }
-
-  if (error || !user) {
-    return (
-      <section>
-        <h1>Не удалось загрузить профиль</h1>
-        <p>Попробуйте обновить страницу позже.</p>
-      </section>
-    );
-  }
-
-  const firstLetter = user.nickname?.trim().charAt(0).toUpperCase() || "?";
+  const mine = me?.id === user.id;
+  const titles = user.tournaments.filter((t) => t.result === "champion").length;
+  const playing = user.tournaments.filter((t) => t.result === "running").length;
 
   return (
-    <section>
-      <div className="user-profile">
-        {user.avatar_url ? (
-          <Image
-            src={user.avatar_url}
-            alt={`Аватар ${user.nickname}`}
-            width={120}
-            height={120}
-            unoptimized
-            style={{
-              borderRadius: "50%",
-              objectFit: "cover",
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              width: "120px",
-              height: "120px",
-              borderRadius: "50%",
-              background: "#333",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "48px",
-            }}
-          >
-            {firstLetter}
-          </div>
-        )}
-
-        <h1>{user.nickname}</h1>
-        <p>ID игрока: {user.id}</p>
-      </div>
-
-      <div>
-        <h2>Команда</h2>
+    <section className="profile-page player-page">
+      <aside className="player-card">
+        <TeamAvatar name={user.nickname} size="xl" accent letters={1} />
+        <div className="player-card-text">
+          {mine && <span className="role-chip">Это ваш профиль</span>}
+          <h1 className="identity-title">{user.nickname}</h1>
+          <p className="muted">Вход через Discord</p>
+        </div>
         {user.team ? (
-          <p>
-            <Link href={`/teams/${user.team.id}`}>{user.team.name}</Link>
-          </p>
+          <Link href={`/teams/${user.team.id}`} className="player-team">
+            <TeamAvatar name={user.team.name} />
+            <span className="player-team-text">
+              <span className="muted">Команда</span>
+              <strong>{user.team.name}</strong>
+            </span>
+            <span aria-hidden="true" className="muted">
+              →
+            </span>
+          </Link>
         ) : (
-          <p>Команда не указана</p>
+          <p className="muted">Пока без команды</p>
         )}
-      </div>
+      </aside>
 
-      <div>
-        <h2>Турниры</h2>
-        {user.tournaments?.length > 0 ? (
-          <ul>
-            {user.tournaments.map((tournament) => {
-              const result =
-                tournament.result === "champion"
-                  ? "Чемпион"
-                  : tournament.result === "eliminated"
-                    ? tournament.eliminated_round
-                      ? `Выбыли в раунде ${tournament.eliminated_round}`
-                      : "Выбыли"
-                    : tournament.result === "running"
-                      ? "Идёт"
-                      : null;
-              return (
+      <div className="player-main">
+        <dl className="stat-strip">
+          <div>
+            <dt>Турниров</dt>
+            <dd>{user.tournaments.length}</dd>
+          </div>
+          <div>
+            <dt>Титулов</dt>
+            <dd className="stat-accent">{titles}</dd>
+          </div>
+          <div>
+            <dt>Сейчас играет</dt>
+            <dd>{playing}</dd>
+          </div>
+        </dl>
+
+        <section className="panel" aria-labelledby="player-history">
+          <h2 id="player-history">Турниры</h2>
+          {user.tournaments.length ? (
+            <ul className="history">
+              {user.tournaments.map((tournament) => (
                 <li key={tournament.id}>
-                  <span>{tournament.title}</span>
-                  {result && <span> — {result}</span>}
+                  <Link href={`/tournaments/${tournament.id}`} className="history-row">
+                    <span className="history-title">
+                      <strong>{tournament.title}</strong>
+                    </span>
+                    <ResultBadge tournament={tournament} />
+                  </Link>
                 </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p>Пока нет турниров</p>
-        )}
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">
+              {mine
+                ? "Вы ещё не играли в турнирах."
+                : "Ещё не играл в турнирах. Капитан может добавить игрока в состав при заявке."}{" "}
+              <Link className="text-link" href="/">
+                {mine ? "Собрать команду и подать заявку →" : "Ближайшие турниры →"}
+              </Link>
+            </p>
+          )}
+        </section>
       </div>
     </section>
   );

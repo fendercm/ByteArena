@@ -533,6 +533,74 @@ textarea:focus-visible {
   background: #34343a;
   color: var(--color-text);
 }
+/* Полоска цифр: «Старт · Команды · Формат · Стадия», «Турниров · Титулов» */
+.stat-strip {
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: var(--radius-card);
+}
+.stat-strip > div {
+  padding: 14px 18px;
+  background: #151518;
+}
+.stat-strip dt {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.stat-strip dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 800;
+}
+/* Ссылка «← Все турниры» над содержимым страницы */
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.back-link:hover {
+  color: var(--color-text);
+}
+/* Кнопка-контур внутри карточки-ссылки: «Смотреть сетку →», «Следующий матч →» */
+.pill-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Целая страница-сообщение: не найдено, ошибка, нужен вход */
+.page-message {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.page-message-code {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--color-accent);
+}
+.empty-title {
+  font-size: 28px;
+  line-height: 1.3;
+}
 /* Заголовок блока со значком рядом (страница команды) */
 .section-heading {
   display: flex;
