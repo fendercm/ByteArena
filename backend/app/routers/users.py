@@ -10,7 +10,7 @@ from app.models.tournament_team import TournamentTeam
 from app.models.user import User
 from app.schemas.auth import UserMeOut
 from app.schemas.common import ErrorOut
-from app.schemas.team import TeamShort
+from app.schemas.team import MyTeamsOut, TeamMemberOut, TeamOut, TeamShort
 from app.schemas.user import TournamentProfileOut, UserProfileOut, UserSearchOut
 from app.services.tournament_result import get_tournament_result
 
@@ -87,6 +87,33 @@ def read_me(user: CurrentUser, db: DbSession) -> UserMeOut:
     )
 
 
+ROLE_ORDER = {"captain": 0, "main": 1, "sub": 2}
+
+
+@router.get("/me/teams", response_model=MyTeamsOut, responses={401: {"model": ErrorOut}})
+def read_my_teams(user: CurrentUser, db: DbSession) -> MyTeamsOut:
+    """Команды, где вошедший — капитан, с составами. Нужны форме заявки: можно подать
+    заявку от уже собранной команды, а не создавать новую на каждый турнир."""
+    teams = db.scalars(select(Team).where(Team.captain_id == user.id).order_by(Team.id)).all()
+    members: dict[int, list[TeamMember]] = {team.id: [] for team in teams}
+    if teams:
+        for member in db.scalars(select(TeamMember).where(TeamMember.team_id.in_(members))):
+            members[member.team_id].append(member)
+    items = [
+        TeamOut(
+            id=team.id,
+            name=team.name,
+            captain_id=team.captain_id,
+            members=[
+                TeamMemberOut(nickname=m.nickname, user_id=m.user_id, role=m.role)
+                for m in sorted(members[team.id], key=lambda m: (ROLE_ORDER[m.role], m.id))
+            ],
+        )
+        for team in teams
+    ]
+    return MyTeamsOut(items=items, total=len(items))
+
+
 @router.get(
     "/users/{user_id}",
     response_model=UserProfileOut,
@@ -126,6 +153,7 @@ def get_user_profile(user_id: int, db: DbSession) -> UserProfileOut:
                 title=tournament.title,
                 result=(outcome := get_tournament_result(db, tournament, team_id)).result,
                 eliminated_round=outcome.eliminated_round,
+                total_rounds=outcome.total_rounds,
             )
             for tournament, team_id in tournaments_by_id.values()
         ],

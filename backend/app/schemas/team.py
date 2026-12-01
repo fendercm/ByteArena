@@ -49,6 +49,7 @@ class TeamProfileTournament(BaseModel):
     application_status: RegistrationStatus
     result: Literal["champion", "eliminated", "running"] | None = None
     eliminated_round: int | None = None
+    total_rounds: int | None = None  # раундов в сетке турнира; null — сетки нет
 
 
 class TeamProfile(BaseModel):
@@ -91,6 +92,13 @@ class TeamOut(TeamShort):
 
 
 class TournamentTeamsOut(BaseModel):
+    items: list[TeamOut]
+    total: int
+
+
+class MyTeamsOut(BaseModel):
+    """Команды, где вошедший игрок — капитан: от их имени он может подать заявку."""
+
     items: list[TeamOut]
     total: int
 

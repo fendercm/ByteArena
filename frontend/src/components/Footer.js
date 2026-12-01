@@ -1,17 +1,17 @@
+import Link from "next/link";
 import DiscordLink from "@/components/DiscordLink";
 
 export default function Footer() {
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
-        <div className="footer-brand">
-          <strong>ByteArena</strong>
-          <span>Любительские киберспортивные турниры</span>
-        </div>
-        <div className="footer-links">
-          <DiscordLink>Поддержка в Discord</DiscordLink>
-          <span>© 2026</span>
-        </div>
+        <span>
+          <strong className="footer-brand">bytearena</strong> · Киберспортивные турниры
+        </span>
+        <span className="footer-links">
+          <DiscordLink>Discord</DiscordLink>
+          <Link href="/tournaments/new">Организаторам</Link>
+        </span>
       </div>
     </footer>
   );

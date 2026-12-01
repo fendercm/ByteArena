@@ -42,7 +42,7 @@ export function roundName(round, totalRounds) {
 }
 
 // «в 1/4 финала», «в полуфинале», «в финале» — для подписей вида «Играют в полуфинале»
-function inRound(round, totalRounds) {
+export function inRound(round, totalRounds) {
   const toFinal = totalRounds - round;
   if (toFinal <= 0) return "в финале";
   if (toFinal === 1) return "в полуфинале";

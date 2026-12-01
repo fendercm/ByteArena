@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const source = await readFile(new URL("../src/lib/bracket.js", import.meta.url), "utf8");
-const { emptySlotLabel, getChampion, roundName, teamStatus, tournamentStage, nextMatch } =
+const { emptySlotLabel, getChampion, roundName, teamStatus, tournamentStage, nextMatch, inRound } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 
 test("empty slots use source round.position, never database IDs or input order", () => {
@@ -170,4 +170,11 @@ test("next match of a team, with the opponent when known", () => {
   assert.deepEqual(nextMatch(1, waiting), { match: waiting[2], opponentId: null });
   assert.equal(nextMatch(2, waiting), null); // выбыли
   assert.equal(nextMatch(99, waiting), null); // не в сетке
+});
+
+test("round with a preposition for profile results", () => {
+  assert.deepEqual(
+    [1, 2, 3].map((round) => inRound(round, 3)),
+    ["в 1/4 финала", "в полуфинале", "в финале"],
+  );
 });

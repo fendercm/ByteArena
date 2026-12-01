@@ -232,3 +232,12 @@ test("POST /api/matches/:id/result saves or updates a match score", async () => 
   assert.equal(result.score1, 13);
   assert.equal(result.status, "finished");
 });
+
+test("my teams are requested without cache for the application form", async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/me/teams");
+    assert.equal(options.cache, "no-store");
+    return Response.json({ items: [{ id: 3, name: "Night Wolves", members: [] }], total: 1 });
+  };
+  assert.equal((await api.getMyTeams()).items[0].name, "Night Wolves");
+});

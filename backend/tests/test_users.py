@@ -155,6 +155,7 @@ def test_get_user_profile_returns_database_data(client, db, user) -> None:
             "title": "Autumn Championship",
             "result": None,
             "eliminated_round": None,
+            "total_rounds": None,
         }
     ]
 
@@ -164,3 +165,47 @@ def test_get_unknown_user_returns_404(client) -> None:
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Игрок не найден"}
+
+
+def test_my_teams_requires_login(client) -> None:
+    assert client.get("/me/teams").status_code == 401
+
+
+def test_my_teams_lists_only_teams_where_i_am_captain(logged_in, db, user) -> None:
+    other = User(discord_id="my-teams-other", nickname="Other")
+    db.add(other)
+    db.flush()
+    mine = Team(name="Night Wolves", captain_id=user.id)
+    foreign = Team(name="Foreign", captain_id=other.id)
+    db.add_all([mine, foreign])
+    db.flush()
+    db.add_all(
+        [
+            TeamMember(team_id=mine.id, nickname="Sub", role="sub"),
+            TeamMember(team_id=mine.id, user_id=user.id, nickname=user.nickname, role="captain"),
+            TeamMember(team_id=mine.id, nickname="Main", role="main"),
+            # в чужой команде я игрок, но не капитан: заявку от неё подать не могу
+            TeamMember(team_id=foreign.id, user_id=other.id, nickname="Other", role="captain"),
+            TeamMember(team_id=foreign.id, user_id=user.id, nickname=user.nickname, role="main"),
+        ]
+    )
+    db.commit()
+
+    response = logged_in.get("/me/teams")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [
+            {
+                "id": mine.id,
+                "name": "Night Wolves",
+                "captain_id": user.id,
+                "members": [
+                    {"nickname": "Organizer", "user_id": user.id, "role": "captain"},
+                    {"nickname": "Main", "user_id": None, "role": "main"},
+                    {"nickname": "Sub", "user_id": None, "role": "sub"},
+                ],
+            }
+        ],
+        "total": 1,
+    }
