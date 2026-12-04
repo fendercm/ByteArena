@@ -8,7 +8,12 @@ import FormAside from "@/components/FormAside";
 import { LoginRequired } from "@/components/PageMessage";
 import { rememberCreateReturn } from "@/components/TournamentLoginLink";
 import { api, fieldErrors } from "@/lib/api";
-import { moscowDate } from "@/lib/dates";
+import {
+  latestTournamentStart,
+  moscowDate,
+  moscowInputDate,
+  tournamentStartError,
+} from "@/lib/dates";
 import { defaultGame, gameInfo, games } from "@/lib/games";
 import "../tournaments.css";
 
@@ -77,8 +82,8 @@ export default function CreateTournamentPage() {
       nextErrors.title = "Введите название от 1 до 128 символов";
     // datetime-local трактуем как МСК независимо от часового пояса компьютера.
     const startsAt = new Date(`${values.starts_at}:00+03:00`);
-    if (!Number.isFinite(startsAt.getTime()) || startsAt <= new Date())
-      nextErrors.starts_at = "Укажите будущую дату и время начала";
+    const dateError = tournamentStartError(startsAt);
+    if (dateError) nextErrors.starts_at = dateError;
     if (![4, 8, 16].includes(values.max_teams))
       nextErrors.max_teams = "Выберите 4, 8 или 16 команд";
     setErrors(nextErrors);
@@ -134,6 +139,8 @@ export default function CreateTournamentPage() {
 
   // дата и время вводятся отдельно, но в черновике хранятся одной строкой YYYY-MM-DDTHH:MM
   const [date = "", time = ""] = values.starts_at.split("T");
+  const now = new Date();
+  const maxDate = moscowInputDate(latestTournamentStart(now));
   function updateStart(part, value) {
     const next = part === "date" ? `${value}T${time}` : `${date}T${value}`;
     setValues((current) => ({ ...current, starts_at: next }));
@@ -228,6 +235,8 @@ export default function CreateTournamentPage() {
                 <input
                   id="starts_at"
                   type="date"
+                  min={moscowInputDate(now)}
+                  max={maxDate}
                   value={date}
                   onChange={(event) => updateStart("date", event.target.value)}
                   required
@@ -248,6 +257,9 @@ export default function CreateTournamentPage() {
                 />
               </div>
             </div>
+            <p className="field-hint">
+              Турнир можно запланировать не более чем на два года вперёд.
+            </p>
             {errors.starts_at && (
               <p className="field-error" id="starts_at-error">
                 {errors.starts_at}
