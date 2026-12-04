@@ -20,6 +20,32 @@ export function moscowDate(value) {
   return { day, month, weekday, weekdayLong, time: `${hour}:${minute}` };
 }
 
+// Для ограничений input[type=date], независимо от часового пояса компьютера.
+export function moscowInputDate(value) {
+  const { year, month, day } = parts(value, { year: "numeric", month: "2-digit", day: "2-digit" });
+  return `${year}-${month}-${day}`;
+}
+
+export function latestTournamentStart(now = new Date()) {
+  const latest = new Date(now);
+  // Считаем в UTC, как backend; 29 февраля зажимаем до последнего дня февраля.
+  latest.setUTCDate(1);
+  latest.setUTCFullYear(latest.getUTCFullYear() + 2);
+  const lastDay = new Date(
+    Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  latest.setUTCDate(Math.min(now.getUTCDate(), lastDay));
+  return latest;
+}
+
+export function tournamentStartError(value, now = new Date()) {
+  if (!Number.isFinite(value.getTime()) || value <= now)
+    return "Укажите будущую дату и время начала";
+  if (value > latestTournamentStart(now))
+    return "Турнир можно запланировать не более чем на два года вперёд";
+  return "";
+}
+
 // Номер дня по московскому календарю: разница между ними — сколько дней до события
 function moscowDayNumber(value) {
   const { year, month, day } = parts(value, { year: "numeric", month: "numeric", day: "numeric" });

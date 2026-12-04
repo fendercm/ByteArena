@@ -84,6 +84,40 @@ def test_create_rejects_date_without_timezone(logged_in: TestClient) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("now", "starts_at", "expected"),
+    [
+        ("2026-12-04T15:30:00+00:00", "2028-12-04T18:30:00+03:00", 201),
+        ("2026-12-04T15:30:00+00:00", "2028-12-04T15:30:00.000001Z", 422),
+        ("2026-12-04T15:30:00+00:00", "3000-03-12T06:59:00+03:00", 422),
+        ("2028-02-29T22:30:00+00:00", "2030-03-01T01:30:00+03:00", 201),
+        ("2028-02-29T22:30:00+00:00", "2030-02-28T22:30:00.000001Z", 422),
+    ],
+)
+def test_create_date_is_limited_to_two_calendar_years(
+    logged_in: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    now: str,
+    starts_at: str,
+    expected: int,
+) -> None:
+    frozen_now = datetime.fromisoformat(now)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen_now.astimezone(tz)
+
+    monkeypatch.setattr("app.schemas.tournament.datetime", FrozenDatetime)
+    response = logged_in.post("/tournaments", json={**NEW_TOURNAMENT, "starts_at": starts_at})
+    assert response.status_code == expected
+    if expected == 422:
+        error = response.json()["detail"][0]
+        assert error["loc"] == ["body", "starts_at"]
+        assert "два года" in error["msg"]
+        assert logged_in.get("/tournaments").json()["total"] == 0
+
+
 def test_create_rejects_date_in_past(logged_in: TestClient) -> None:
     response = logged_in.post("/tournaments", json={**NEW_TOURNAMENT, "starts_at": in_days(-1)})
     assert response.status_code == 422

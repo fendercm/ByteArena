@@ -2530,7 +2530,8 @@
           "starts_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Starts At"
+            "title": "Starts At",
+            "description": "Будущая дата, не дальше двух лет от текущего момента"
           },
           "max_teams": {
             "type": "integer",
