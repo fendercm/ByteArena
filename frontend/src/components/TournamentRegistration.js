@@ -10,20 +10,21 @@ import { nextMatch, roundName, teamStatus } from "@/lib/bracket";
 import { plural, shortDate } from "@/lib/dates";
 
 // Заявка вошедшего игрока на этот турнир: undefined — ещё грузим, null — заявки нет
-export function useMyRegistration(tournamentId) {
+export function useMyRegistration(tournamentId, refreshedAt) {
   const { user } = useAuth();
   const [registration, setRegistration] = useState(undefined);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!user) {
-      setRegistration(null);
-      return;
-    }
+    setRegistration(user ? undefined : null);
+    setFailed(false);
+  }, [tournamentId, user]);
+
+  useEffect(() => {
+    if (!user) return;
     const controller = new AbortController();
     setFailed(false);
-    setRegistration(undefined);
     api.getMyRegistration(tournamentId, controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setRegistration(data);
@@ -35,7 +36,7 @@ export function useMyRegistration(tournamentId) {
       },
     );
     return () => controller.abort();
-  }, [tournamentId, user, attempt]);
+  }, [tournamentId, user, attempt, refreshedAt]);
 
   return { registration, failed, retry: () => setAttempt((value) => value + 1) };
 }
