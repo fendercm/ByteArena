@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -22,16 +23,25 @@ class TournamentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=128)
     description: str | None = None
     game: GameCode = "cs2"
-    starts_at: AwareDatetime
+    starts_at: AwareDatetime = Field(
+        description="Будущая дата, не дальше двух лет от текущего момента"
+    )
     # сетка на выбывание делится пополам без пропусков раунда только при 4, 8 и 16 командах
     max_teams: Literal[4, 8, 16]
     rules: str | None = None
 
     @field_validator("starts_at")
     @classmethod
-    def not_in_past(cls, value: datetime) -> datetime:
-        if value < datetime.now(UTC):
+    def within_booking_window(cls, value: datetime) -> datetime:
+        now = datetime.now(UTC)
+        if value < now:
             raise ValueError("Дата турнира не может быть в прошлом")
+        # Календарные годы: для 29 февраля граница — 28 февраля через два года.
+        latest = now.replace(
+            year=now.year + 2, day=min(now.day, monthrange(now.year + 2, now.month)[1])
+        )
+        if value > latest:
+            raise ValueError("Турнир можно запланировать не более чем на два года вперёд")
         return value
 
 
