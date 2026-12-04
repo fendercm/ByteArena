@@ -3,9 +3,39 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const source = await readFile(new URL("../src/lib/dates.js", import.meta.url), "utf8");
-const { moscowDate, daysUntil, plural, startsIn, shortDate } = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
-);
+const {
+  moscowDate,
+  daysUntil,
+  plural,
+  startsIn,
+  shortDate,
+  moscowInputDate,
+  latestTournamentStart,
+  tournamentStartError,
+} = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+
+test("tournament dates allow the two-year boundary and reject later dates", () => {
+  const now = new Date("2026-12-04T15:30:00Z");
+  assert.equal(latestTournamentStart(now).toISOString(), "2028-12-04T15:30:00.000Z");
+  assert.equal(tournamentStartError(new Date("2028-12-04T18:30:00+03:00"), now), "");
+  assert.match(tournamentStartError(new Date("2028-12-04T15:30:00.001Z"), now), /два года/);
+  assert.match(tournamentStartError(new Date("3000-03-12T06:59:00+03:00"), now), /два года/);
+  assert.equal(now.toISOString(), "2026-12-04T15:30:00.000Z");
+});
+
+test("two calendar years clamp leap day and input bounds use Moscow dates", () => {
+  const leap = new Date("2028-02-29T22:30:00Z");
+  assert.equal(latestTournamentStart(leap).toISOString(), "2030-02-28T22:30:00.000Z");
+  assert.equal(moscowInputDate(latestTournamentStart(leap)), "2030-03-01");
+  assert.equal(moscowInputDate("2026-12-31T22:30:00Z"), "2027-01-01");
+});
+
+test("invalid and past tournament dates still fail", () => {
+  const now = new Date("2026-12-04T15:30:00Z");
+  for (const date of [new Date("invalid"), new Date(now), new Date("2026-12-03T15:30:00Z")]) {
+    assert.match(tournamentStartError(date, now), /будущую дату/);
+  }
+});
 
 test("date parts are in Moscow time", () => {
   // 16:00 UTC = 19:00 МСК, суббота 14 ноября 2026
