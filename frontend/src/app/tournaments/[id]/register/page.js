@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import FormAside from "@/components/FormAside";
-import { LoginRequired } from "@/components/PageMessage";
+import { LoadError, LoginRequired, NotFound } from "@/components/PageMessage";
 import RosterField, { PlayerAvatar } from "@/components/RosterField";
 import TeamAvatar from "@/components/TeamAvatar";
 import { api } from "@/lib/api";
@@ -53,6 +53,8 @@ export default function TournamentRegisterPage({ params }) {
   // ошибка отправки: { title, text, link } — показывается плашкой над кнопкой
   const [error, setError] = useState(null);
   const [tournament, setTournament] = useState(null);
+  const [tournamentError, setTournamentError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(null); // название команды, от которой ушла заявка
   // свои команды (где я капитан): null — ещё грузим; choice — id выбранной или "new"
@@ -66,12 +68,14 @@ export default function TournamentRegisterPage({ params }) {
   // турнир — для карточки справа и проверки перед созданием команды
   useEffect(() => {
     const controller = new AbortController();
+    setTournament(null);
+    setTournamentError(null);
     api.getTournament(tournamentId, controller.signal).then(
       (data) => !controller.signal.aborted && setTournament(data),
-      () => {},
+      (failure) => !controller.signal.aborted && setTournamentError(failure),
     );
     return () => controller.abort();
-  }, [tournamentId]);
+  }, [tournamentId, loadAttempt]);
 
   useEffect(() => {
     if (!user) return;
@@ -235,6 +239,16 @@ export default function TournamentRegisterPage({ params }) {
     />
   );
 
+  if (tournamentError)
+    return tournamentError.status === 404 ? (
+      <NotFound title="Турнир не найден" />
+    ) : (
+      <LoadError
+        title="Не удалось загрузить турнир"
+        onRetry={() => setLoadAttempt((value) => value + 1)}
+      />
+    );
+  if (!tournament) return <p role="status">Загружаем турнир…</p>;
   if (loading) return <p role="status">Проверяем вход…</p>;
   if (authError)
     return (

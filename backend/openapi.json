@@ -1540,7 +1540,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "«Мест нет» или «Регистрация закрыта»",
+            "description": "Мест нет, регистрация закрыта или игрок уже заявлен в другой команде",
             "content": {
               "application/json": {
                 "schema": {

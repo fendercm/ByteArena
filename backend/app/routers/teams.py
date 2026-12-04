@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import func, select
-from sqlalchemy.orm import aliased
+from sqlalchemy import case, func, select
 
 from app.auth.dependencies import CurrentUser
 from app.db import DbSession
@@ -22,6 +21,7 @@ from app.schemas.team import (
     TeamProfileTournament,
     TournamentTeamsOut,
 )
+from app.services.registration import conflicting_player
 from app.services.tournament_result import TournamentResult, get_tournament_result
 
 router = APIRouter(prefix="/teams", tags=["teams"])
@@ -349,21 +349,7 @@ def register_team_for_tournament(
     if approved_count >= tournament.max_teams:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Мест нет")
 
-    current_member = aliased(TeamMember)
-    other_member = aliased(TeamMember)
-    conflict_nickname = db.execute(
-        select(current_member.nickname)
-        .join(other_member, other_member.user_id == current_member.user_id)
-        .join(TournamentTeam, TournamentTeam.team_id == other_member.team_id)
-        .where(
-            current_member.team_id == reg_in.team_id,
-            current_member.user_id.is_not(None),
-            other_member.team_id != reg_in.team_id,
-            TournamentTeam.tournament_id == tournament_id,
-            TournamentTeam.status != "rejected",  # Исключаем отклонённые заявки
-        )
-        .limit(1)
-    ).scalar_one_or_none()
+    conflict_nickname = conflicting_player(db, tournament_id, reg_in.team_id)
     if conflict_nickname is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -412,7 +398,16 @@ def get_my_registration(
             TournamentTeam.tournament_id == tournament_id,
             TeamMember.user_id == user.id,
         )
-        .order_by(TournamentTeam.id)
+        # У игрока может остаться отклонённая заявка от старого состава.
+        # Сначала действующая: одобренная, затем ожидающая; иначе последняя отклонённая.
+        .order_by(
+            case(
+                (TournamentTeam.status == "approved", 0),
+                (TournamentTeam.status == "pending", 1),
+                else_=2,
+            ),
+            TournamentTeam.id.desc(),
+        )
         .limit(1)
     ).scalar_one_or_none()
     if registration is None:

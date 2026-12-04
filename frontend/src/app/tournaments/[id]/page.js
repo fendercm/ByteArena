@@ -35,7 +35,7 @@ export default function TournamentPage({ params }) {
   const [created, setCreated] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadedAt, setLoadedAt] = useState(null);
-  const my = useMyRegistration(id);
+  const my = useMyRegistration(id, loadedAt);
   useEffect(() => {
     setCreated(new URLSearchParams(window.location.search).get("created") === "1");
     const controller = new AbortController();
@@ -66,7 +66,7 @@ export default function TournamentPage({ params }) {
     }
     loadTournament();
     const timer = setInterval(() => {
-      if (currentStatus === "running") refreshVisibleTournament();
+      if (["registration", "closed", "running"].includes(currentStatus)) refreshVisibleTournament();
     }, 15000);
     window.addEventListener("focus", refreshVisibleTournament);
     document.addEventListener("visibilitychange", refreshVisibleTournament);

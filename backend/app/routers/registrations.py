@@ -18,6 +18,7 @@ from app.schemas.registration import (
 )
 from app.schemas.team import RegistrationUpdate, TeamShort
 from app.schemas.tournament import TournamentOut
+from app.services.registration import conflicting_player
 
 router = APIRouter(tags=["registrations"])
 
@@ -76,7 +77,10 @@ def list_registrations(
     response_model=RegistrationAdminOut,
     responses={
         **ORGANIZER_ERRORS,
-        409: {"model": ErrorOut, "description": "«Мест нет» или «Регистрация закрыта»"},
+        409: {
+            "model": ErrorOut,
+            "description": "Мест нет, регистрация закрыта или игрок уже заявлен в другой команде",
+        },
     },
 )
 def decide_registration(
@@ -87,6 +91,8 @@ def decide_registration(
     if registration is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Заявка не найдена")
     tournament = tournament_for_organizer(db, registration.tournament_id, user, lock=True)
+    # Заявка могла измениться, пока запрос ожидал блокировку турнира.
+    db.refresh(registration)
 
     if tournament.status != "registration":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Регистрация закрыта")
@@ -96,6 +102,14 @@ def decide_registration(
         and _approved_count(db, tournament.id) >= tournament.max_teams
     ):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Мест нет")
+
+    if body.status == "approved":
+        conflict = conflicting_player(db, tournament.id, registration.team_id)
+        if conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Игрок {conflict} уже заявлен в другой команде",
+            )
 
     registration.status = body.status
     db.commit()
