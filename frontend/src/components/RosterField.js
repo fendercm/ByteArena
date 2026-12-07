@@ -25,7 +25,16 @@ export function PlayerAvatar({ player }) {
 
 // Поле игрока: ник с подсказками игроков сайта. Выбранный игрок — «на сайте»,
 // введённый вручную — «не на сайте», такого игрока можно будет привязать позже
-export default function RosterField({ id, label, member, onChange, error, captainId, required }) {
+export default function RosterField({
+  id,
+  label,
+  member,
+  onChange,
+  error,
+  captainId,
+  required,
+  registeredOnly = false,
+}) {
   const query = member.nickname.trim();
   const [search, setSearch] = useState(null);
   const [active, setActive] = useState(false);
@@ -113,18 +122,25 @@ export default function RosterField({ id, label, member, onChange, error, captai
               </button>
             </li>
           ))}
-          <li>
-            <button
-              type="button"
-              className="roster-suggestion-manual"
-              onClick={() => {
-                setActive(false);
-                document.getElementById(id)?.focus();
-              }}
-            >
-              Добавить «{query}» без профиля на сайте
-            </button>
-          </li>
+          {registeredOnly && !result.players.length && (
+            <li className="muted">
+              Игрок не найден. Он должен сначала войти на ByteArena через Discord.
+            </li>
+          )}
+          {!registeredOnly && (
+            <li>
+              <button
+                type="button"
+                className="roster-suggestion-manual"
+                onClick={() => {
+                  setActive(false);
+                  document.getElementById(id)?.focus();
+                }}
+              >
+                Добавить «{query}» без профиля на сайте
+              </button>
+            </li>
+          )}
         </ul>
       )}
       {result?.unavailable && <p className="muted">Поиск недоступен. Можно ввести ник вручную.</p>}
