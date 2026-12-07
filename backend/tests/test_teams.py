@@ -14,9 +14,9 @@ TEAM = {
     "members": [
         {"nickname": "Alpha", "user_id": 2, "role": "main"},
         {"nickname": "Bravo", "user_id": 3, "role": "main"},
-        {"nickname": "Charlie", "role": "main"},
+        {"nickname": "Charlie", "user_id": 4, "role": "main"},
         {"nickname": "Delta", "user_id": 5, "role": "main"},
-        {"nickname": "Echo", "role": "sub"},
+        {"nickname": "Echo", "user_id": 6, "role": "sub"},
     ],
 }
 
@@ -28,6 +28,7 @@ def test_create_team_with_member_roles(logged_in, db) -> None:
             User(discord_id="202", nickname="Verified Bravo"),
             User(discord_id="203", nickname="Unused Player"),
             User(discord_id="204", nickname="Verified Delta"),
+            User(discord_id="205", nickname="Verified Echo"),
         ]
     )
     db.commit()
@@ -36,24 +37,21 @@ def test_create_team_with_member_roles(logged_in, db) -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["captain_id"] == 1
-    assert [member["role"] for member in body["members"]] == [
-        "captain",
-        "main",
-        "main",
-        "main",
-        "main",
-        "sub",
-    ]
+    assert [member["role"] for member in body["members"]] == ["captain"]
     assert body["members"][0] == {"nickname": "Organizer", "user_id": 1, "role": "captain"}
-    assert body["members"][3]["user_id"] is None
-    assert body["members"][1]["nickname"] == "Verified Alpha"
-    assert body["members"][2]["nickname"] == "Verified Bravo"
-    assert body["members"][4]["nickname"] == "Verified Delta"
+    invites = logged_in.get(f"/teams/{body['id']}/invitations").json()
+    assert invites["total"] == 5
+    assert all(invite["status"] == "pending" for invite in invites["items"])
+    assert {invite["player"]["nickname"] for invite in invites["items"]} >= {
+        "Verified Alpha",
+        "Verified Bravo",
+        "Verified Delta",
+    }
 
     team = db.get(Team, body["id"])
     assert team is not None
     assert team.name == TEAM["name"]
-    assert len(db.query(TeamMember).filter_by(team_id=team.id).all()) == 6
+    assert len(db.query(TeamMember).filter_by(team_id=team.id).all()) == 1
 
 
 def test_get_team_returns_captain_members_and_tournaments(client, db, user) -> None:
@@ -244,7 +242,7 @@ def test_create_team_rejects_unknown_member_user_id(logged_in) -> None:
 
 def test_create_team_rejects_captain_nickname_duplicate(logged_in) -> None:
     members = [
-        {**TEAM["members"][0], "nickname": "organizer", "user_id": None},
+        {**TEAM["members"][0], "nickname": "organizer", "user_id": 1},
         *TEAM["members"][1:],
     ]
 
@@ -509,6 +507,9 @@ def create_tournament_and_team(db, organizer: User, name: str = "Night Wolves"):
             ),
             TeamMember(team_id=team.id, nickname="Substitute", role="sub"),
         ]
+    )
+    db.add_all(
+        [TeamMember(team_id=team.id, nickname=f"Legacy Main {i}", role="main") for i in range(4)]
     )
     db.commit()
     return tournament, team

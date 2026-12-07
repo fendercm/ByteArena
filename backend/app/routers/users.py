@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.auth.dependencies import CurrentUser
 from app.db import DbSession
@@ -10,8 +10,9 @@ from app.models.tournament_team import TournamentTeam
 from app.models.user import User
 from app.schemas.auth import UserMeOut
 from app.schemas.common import ErrorOut
-from app.schemas.team import MyTeamsOut, TeamMemberOut, TeamOut, TeamShort
+from app.schemas.team import ManagedTeamOut, MyTeamsOut, TeamMemberOut, TeamShort
 from app.schemas.user import TournamentProfileOut, UserProfileOut, UserSearchOut
+from app.services.team_roster import pending_count, roster_locked, roster_ready
 from app.services.tournament_result import get_tournament_result
 
 router = APIRouter(prefix="", tags=["users"])
@@ -92,18 +93,31 @@ ROLE_ORDER = {"captain": 0, "main": 1, "sub": 2}
 
 @router.get("/me/teams", response_model=MyTeamsOut, responses={401: {"model": ErrorOut}})
 def read_my_teams(user: CurrentUser, db: DbSession) -> MyTeamsOut:
-    """Команды, где вошедший — капитан, с составами. Нужны форме заявки: можно подать
-    заявку от уже собранной команды, а не создавать новую на каждый турнир."""
-    teams = db.scalars(select(Team).where(Team.captain_id == user.id).order_by(Team.id)).all()
+    """Все подтверждённые команды игрока с готовностью состава.
+    Для заявки frontend выбирает только команды, где вошедший — капитан.
+    """
+    teams = db.scalars(
+        select(Team)
+        .where(
+            or_(
+                Team.captain_id == user.id,
+                Team.id.in_(select(TeamMember.team_id).where(TeamMember.user_id == user.id)),
+            )
+        )
+        .order_by(Team.id)
+    ).all()
     members: dict[int, list[TeamMember]] = {team.id: [] for team in teams}
     if teams:
         for member in db.scalars(select(TeamMember).where(TeamMember.team_id.in_(members))):
             members[member.team_id].append(member)
     items = [
-        TeamOut(
+        ManagedTeamOut(
             id=team.id,
             name=team.name,
             captain_id=team.captain_id,
+            pending_invitations=pending_count(db, team.id),
+            roster_ready=roster_ready(db, team),
+            roster_locked=roster_locked(db, team.id),
             members=[
                 TeamMemberOut(nickname=m.nickname, user_id=m.user_id, role=m.role)
                 for m in sorted(members[team.id], key=lambda m: (ROLE_ORDER[m.role], m.id))
