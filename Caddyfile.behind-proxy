@@ -1,0 +1,19 @@
+# Сервер за чужим прокси (nginx на том же сервере или прокси университета): https снаружи делает он,
+# а Caddy принимает обычный http и только раскладывает запросы. Подключается docker-compose.behind-proxy.yml.
+{
+	# Заголовки X-Forwarded-* от прокси из частной сети передаём бэкенду как есть: так он видит, что снаружи https
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

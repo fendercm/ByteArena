@@ -1,0 +1,14 @@
+# Дополнение к docker-compose.prod.yml для сервера, где https делает чужой прокси.
+# Порты 80 и 443 не занимаем: Caddy слушает обычный http на одном адресе из PUBLISH_ADDR.
+# Подключается строкой в .env на сервере:
+#   COMPOSE_FILE=docker-compose.prod.yml:docker-compose.behind-proxy.yml
+#   PUBLISH_ADDR=127.0.0.1:8080   (nginx на том же сервере; для прокси в соседней сети — 0.0.0.0:80)
+
+services:
+  proxy:
+    ports: !override
+      - "${PUBLISH_ADDR:-127.0.0.1:8080}:80"
+    volumes: !override
+      - ./Caddyfile.behind-proxy:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
