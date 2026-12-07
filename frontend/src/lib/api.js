@@ -53,8 +53,32 @@ export const api = {
   searchUsers: (query, signal) =>
     request(`/users/search?${new URLSearchParams({ q: query })}`, { signal }),
   createTeam: (data) => request("/teams", { method: "POST", body: JSON.stringify(data) }),
-  // команды, где вошедший — капитан: заявку можно подать от уже собранной команды
+  // Все команды игрока; форму заявки интересуют только команды с его captain_id.
   getMyTeams: (signal) => request("/me/teams", { signal, cache: "no-store" }),
+  getMyInvitations: (signal) => request("/me/invitations", { signal, cache: "no-store" }),
+  getTeamInvitations: (teamId, signal) =>
+    request(`/teams/${encodeURIComponent(teamId)}/invitations`, { signal, cache: "no-store" }),
+  invitePlayer: (teamId, data) =>
+    request(`/teams/${encodeURIComponent(teamId)}/invitations`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  answerInvitation: (id, status) =>
+    request(`/team-invitations/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  cancelInvitation: (id) =>
+    request(`/team-invitations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  removeTeamMember: (teamId, userId) =>
+    request(`/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    }),
+  changeTeamMemberRole: (teamId, userId, data) =>
+    request(`/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   registerTeam: (tournamentId, teamId) =>
     request(`/tournaments/${encodeURIComponent(tournamentId)}/registrations`, {
       method: "POST",
