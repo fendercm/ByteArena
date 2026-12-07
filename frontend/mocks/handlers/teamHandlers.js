@@ -9,6 +9,8 @@ import { getTournamentResult, registrationRows } from "../tournamentResults";
 const currentUserId = 1;
 let nextTeamId = Math.max(...teamsData.teams.map((team) => team.id)) + 1;
 let nextRegistrationId = Math.max(...registrationRows.map((registration) => registration.id)) + 1;
+let nextInvitationId = 1;
+const invitations = [];
 
 const findUser = (id) => users.find((user) => user.id === id);
 const findTeam = (id) => teamsData.teams.find((team) => team.id === id);
@@ -116,7 +118,167 @@ function error(detail, status) {
   return HttpResponse.json({ detail }, { status });
 }
 
+const pendingInvites = (teamId) =>
+  invitations.filter((item) => item.team_id === teamId && item.status === "pending");
+const locked = (teamId) =>
+  registrationRows.some(
+    (row) =>
+      row.team_id === teamId &&
+      ["pending", "approved"].includes(row.status) &&
+      ["registration", "closed", "running"].includes(findTournament(row.tournament_id)?.status),
+  );
+function ready(teamId) {
+  const members = getMembers(teamId);
+  return (
+    members.filter((m) => m.role === "captain").length === 1 &&
+    members.filter((m) => m.role === "main").length === 4 &&
+    members.filter((m) => m.role === "sub").length <= 2 &&
+    !pendingInvites(teamId).length
+  );
+}
+function invitationOut(item) {
+  const team = findTeam(item.team_id);
+  return {
+    ...item,
+    team_name: team.name,
+    captain: findUser(team.captain_id),
+    player: findUser(item.user_id),
+  };
+}
+function freeSlot(teamId, role, excluding) {
+  return (
+    getMembers(teamId).filter((m) => m.role === role).length +
+      pendingInvites(teamId).filter((i) => i.role === role && i.id !== excluding).length <
+    (role === "main" ? 4 : 2)
+  );
+}
+
 export const teamHandlers = [
+  http.patch("/api/teams/:teamId/members/:userId", async ({ params, request }) => {
+    const team = findTeam(Number(params.teamId));
+    const userId = Number(params.userId);
+    if (!team) return error("Команда не найдена", 404);
+    if (team.captain_id !== currentUserId) return error("Это может только капитан команды", 403);
+    if (locked(team.id)) return error("Состав закреплён за заявкой", 409);
+    const body = await request.json();
+    if (!["main", "sub"].includes(body.role)) return error("Неверная роль", 422);
+    const member = teamsData.team_members.find(
+      (m) => m.team_id === team.id && m.user_id === userId,
+    );
+    if (!member) return error("Игрок не найден в команде", 404);
+    if (member.role === "captain") return error("Роль капитана менять нельзя", 409);
+    if (body.swap_user_id != null) {
+      const partner = teamsData.team_members.find(
+        (m) => m.team_id === team.id && m.user_id === body.swap_user_id,
+      );
+      if (!partner) return error("Игрок для обмена не найден в команде", 404);
+      if (body.swap_user_id === userId || member.role === body.role || partner.role !== body.role)
+        return error("Нужен другой игрок с противоположной ролью", 409);
+      partner.role = member.role;
+    } else if (member.role !== body.role && !freeSlot(team.id, body.role))
+      return error("Все места этой роли заняты", 409);
+    member.role = body.role;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/me/teams", () => {
+    const items = teamsData.teams
+      .filter(
+        (team) =>
+          team.captain_id === currentUserId ||
+          getMembers(team.id).some((m) => m.user_id === currentUserId),
+      )
+      .map((team) => ({
+        ...getTeamOut(team.id),
+        pending_invitations: pendingInvites(team.id).length,
+        roster_ready: ready(team.id),
+        roster_locked: locked(team.id),
+      }));
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.get("/api/me/invitations", () => {
+    const items = invitations
+      .filter((item) => item.user_id === currentUserId && item.status === "pending")
+      .map(invitationOut);
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.get("/api/teams/:teamId/invitations", ({ params }) => {
+    const team = findTeam(Number(params.teamId));
+    if (!team) return error("Команда не найдена", 404);
+    if (team.captain_id !== currentUserId) return error("Это может только капитан команды", 403);
+    const items = invitations.filter((item) => item.team_id === team.id).map(invitationOut);
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.post("/api/teams/:teamId/invitations", async ({ params, request }) => {
+    const team = findTeam(Number(params.teamId));
+    if (!team) return error("Команда не найдена", 404);
+    if (team.captain_id !== currentUserId) return error("Это может только капитан команды", 403);
+    if (locked(team.id)) return error("Состав закреплён за заявкой", 409);
+    const body = await request.json();
+    if (!["main", "sub"].includes(body.role ?? "main")) return error("Неверная роль", 422);
+    if (!findUser(body.user_id)) return error("Игрок не найден", 404);
+    if (
+      getMembers(team.id).some((m) => m.user_id === body.user_id) ||
+      pendingInvites(team.id).some((i) => i.user_id === body.user_id)
+    )
+      return error("Игрок уже в составе или приглашён", 409);
+    const role = body.role ?? "main";
+    if (!freeSlot(team.id, role)) return error("Все места этой роли заняты", 409);
+    const item = {
+      id: nextInvitationId++,
+      team_id: team.id,
+      user_id: body.user_id,
+      role,
+      status: "pending",
+      created_at: new Date().toISOString(),
+    };
+    invitations.push(item);
+    return HttpResponse.json(invitationOut(item), { status: 201 });
+  }),
+  http.patch("/api/team-invitations/:id", async ({ params, request }) => {
+    const item = invitations.find((i) => i.id === Number(params.id));
+    if (!item) return error("Приглашение не найдено", 404);
+    if (item.user_id !== currentUserId) return error("Это не ваше приглашение", 403);
+    if (item.status !== "pending") return error("Приглашение уже обработано", 409);
+    const { status } = await request.json();
+    if (!["accepted", "rejected"].includes(status)) return error("Неверный ответ", 422);
+    if (status === "accepted") {
+      if (locked(item.team_id) || !freeSlot(item.team_id, item.role, item.id))
+        return error("Состав недоступен для изменения", 409);
+      const player = findUser(currentUserId);
+      teamsData.team_members.push({
+        team_id: item.team_id,
+        user_id: currentUserId,
+        nickname: player.nickname,
+        role: item.role,
+      });
+    }
+    item.status = status;
+    return HttpResponse.json(invitationOut(item));
+  }),
+  http.delete("/api/team-invitations/:id", ({ params }) => {
+    const item = invitations.find((i) => i.id === Number(params.id));
+    if (!item) return error("Приглашение не найдено", 404);
+    if (findTeam(item.team_id)?.captain_id !== currentUserId)
+      return error("Это может только капитан команды", 403);
+    if (item.status !== "pending") return error("Приглашение уже обработано", 409);
+    item.status = "cancelled";
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/teams/:teamId/members/:userId", ({ params }) => {
+    const team = findTeam(Number(params.teamId));
+    const userId = Number(params.userId);
+    if (!team) return error("Команда не найдена", 404);
+    if (team.captain_id !== currentUserId && userId !== currentUserId)
+      return error("Недостаточно прав", 403);
+    if (team.captain_id === userId || locked(team.id))
+      return error("Состав недоступен для изменения", 409);
+    const index = teamsData.team_members.findIndex(
+      (m) => m.team_id === team.id && m.user_id === userId,
+    );
+    if (index < 0) return error("Игрок не найден в команде", 404);
+    teamsData.team_members.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/matches/:matchId", ({ params }) => {
     const match = matches.find((item) => item.id === Number(params.matchId));
     if (!match) return error("Матч не найден", 404);
@@ -186,7 +348,11 @@ export const teamHandlers = [
     const members = Array.isArray(body.members) ? body.members : [];
     const main = members.filter((member) => member.role === "main");
     const subs = members.filter((member) => member.role === "sub");
-    if (main.length !== 4 || subs.length > 2) {
+    if (
+      (members.length && main.length !== 4) ||
+      subs.length > 2 ||
+      members.some((m) => !m.user_id)
+    ) {
       return error("Проверьте количество игроков в составе", 422);
     }
     const captain = findUser(currentUserId);
@@ -216,7 +382,10 @@ export const teamHandlers = [
     });
     for (const member of members) {
       const player = member.user_id ? findUser(member.user_id) : null;
-      teamsData.team_members.push({
+      invitations.push({
+        id: nextInvitationId++,
+        status: "pending",
+        created_at: new Date().toISOString(),
         team_id: team.id,
         user_id: member.user_id ?? null,
         nickname: player?.nickname ?? member.nickname,
@@ -264,6 +433,7 @@ export const teamHandlers = [
       return error("Заявку подаёт капитан команды", 403);
     }
     if (tournament.status !== "registration") return error("Регистрация закрыта", 409);
+    if (!ready(team.id)) return error("Сначала соберите готовый состав в «Моей команде»", 409);
     if (
       registrationRows.some((row) => row.tournament_id === tournamentId && row.team_id === team.id)
     ) {
