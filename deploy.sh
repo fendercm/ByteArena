@@ -4,7 +4,9 @@
 set -eu
 cd "$(dirname "$0")"
 
-COMPOSE="docker compose -f docker-compose.prod.yml"
+# Если в .env задан COMPOSE_FILE (например, режим за прокси), compose берёт файлы оттуда
+COMPOSE="docker compose"
+grep -q '^COMPOSE_FILE=' .env || COMPOSE="docker compose -f docker-compose.prod.yml"
 
 # Защита от опасных настроек: без https-cookie и с отладочным входом сайт выкладывать нельзя
 if ! grep -qE '^COOKIE_SECURE=true[[:space:]]*$' .env; then
