@@ -9,7 +9,7 @@ export default function Footer() {
           <strong className="footer-brand">bytearena</strong> · Киберспортивные турниры
         </span>
         <span className="footer-links">
-          <DiscordLink>Discord</DiscordLink>
+          <DiscordLink>Поддержка в Discord</DiscordLink>
           <Link href="/tournaments/new">Организаторам</Link>
         </span>
       </div>
