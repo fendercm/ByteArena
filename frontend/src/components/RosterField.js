@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import TeamAvatar from "@/components/TeamAvatar";
 import { api } from "@/lib/api";
+import "./roster-field.css";
 
 export function PlayerAvatar({ player }) {
   const [failed, setFailed] = useState(null);

@@ -31,7 +31,8 @@ def add_teams(db: Session, tournament: Tournament, captain: User, statuses: list
     """Команды с заявками в указанных статусах; возвращает id подтверждённых."""
     approved = []
     for index, status in enumerate(statuses, start=1):
-        team = Team(name=f"Team {index}", captain_id=captain.id)
+        # названия команд уникальны, а хелпер вызывается для нескольких турниров подряд
+        team = Team(name=f"Team {tournament.id}-{index}", captain_id=captain.id)
         db.add(team)
         db.flush()
         db.add(TournamentTeam(tournament_id=tournament.id, team_id=team.id, status=status))

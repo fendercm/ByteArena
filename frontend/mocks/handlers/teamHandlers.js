@@ -372,7 +372,15 @@ export const teamHandlers = [
       }
     }
 
-    const team = { id: nextTeamId++, name: body.name, captain_id: currentUserId };
+    const title = String(body.name ?? "").trim();
+    // как на сервере: название уникально без учёта регистра
+    if (
+      teamsData.teams.some((item) => item.name.toLocaleLowerCase() === title.toLocaleLowerCase())
+    ) {
+      return error("Команда с таким названием уже есть", 409);
+    }
+
+    const team = { id: nextTeamId++, name: title, captain_id: currentUserId };
     teamsData.teams.push(team);
     teamsData.team_members.push({
       team_id: team.id,

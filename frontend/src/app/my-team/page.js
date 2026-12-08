@@ -27,6 +27,7 @@ export default function MyTeamPage() {
   const [outgoing, setOutgoing] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [name, setName] = useState("");
+  const [nameError, setNameError] = useState("");
   const [player, setPlayer] = useState(emptyPlayer);
   const [role, setRole] = useState("main");
   const [roleChange, setRoleChange] = useState(null);
@@ -112,7 +113,8 @@ export default function MyTeamPage() {
     setRoleChange(null);
   }, [selectedId]);
 
-  async function act(action, success) {
+  // onError(failure) может показать ошибку у своего поля и вернуть true — тогда общей ошибки нет
+  async function act(action, success, onError) {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
@@ -124,6 +126,7 @@ export default function MyTeamPage() {
       setAttempt((n) => n + 1);
       setOutgoingAttempt((n) => n + 1);
     } catch (failure) {
+      if (onError?.(failure)) return;
       setError(failure.message || "Не удалось выполнить действие. Повторите ещё раз.");
       if (failure.status === 401) refresh();
     } finally {
@@ -136,14 +139,24 @@ export default function MyTeamPage() {
     event.preventDefault();
     const title = name.trim();
     if (Array.from(title).length < 2 || Array.from(title).length > 32) {
-      setError("Название команды — от 2 до 32 символов");
+      setNameError("Название команды — от 2 до 32 символов");
       return;
     }
-    act(async () => {
-      const created = await api.createTeam({ name: title });
-      setSelectedId(created.id);
-      setName("");
-    }, "Команда создана. Пригласите игроков в состав.");
+    setNameError("");
+    act(
+      async () => {
+        const created = await api.createTeam({ name: title });
+        setSelectedId(created.id);
+        setName("");
+      },
+      "Команда создана. Пригласите игроков в состав.",
+      (failure) => {
+        // 409 — название занято (регистр не важен): подсказываем прямо под полем
+        if (failure.status !== 409) return false;
+        setNameError(failure.message);
+        return true;
+      },
+    );
   }
 
   function invite(event) {
@@ -290,12 +303,22 @@ export default function MyTeamPage() {
             <input
               id="team-name"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameError("");
+              }}
               placeholder="Название команды"
               maxLength={32}
               required
               disabled={busy}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? "team-name-error" : undefined}
             />
+            {nameError && (
+              <p className="field-error" id="team-name-error">
+                {nameError}
+              </p>
+            )}
             <button className="button" disabled={busy}>
               Создать команду
             </button>

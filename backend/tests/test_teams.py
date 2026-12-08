@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.models.match import Match
 from app.models.team import Team
@@ -282,6 +283,29 @@ def test_create_team_validates_name_roster_and_unique_nicknames(logged_in) -> No
         ],
     }
     assert logged_in.post("/teams", json=too_many_subs).status_code == 422
+
+
+@pytest.mark.parametrize("taken", ["Night Wolves", "night wolves", "  NIGHT WOLVES  "])
+def test_create_team_rejects_taken_name_ignoring_case(logged_in, db, user, taken) -> None:
+    db.add(Team(name="Night Wolves", captain_id=user.id))
+    db.commit()
+
+    response = logged_in.post("/teams", json={"name": taken})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Команда с таким названием уже есть"}
+    assert db.query(Team).count() == 1
+    assert logged_in.post("/teams", json={"name": "Night Wolves 2"}).status_code == 201
+
+
+def test_database_rejects_team_names_differing_only_in_case(db, user) -> None:
+    # Индекс в базе защищает и от одновременных запросов, прошедших проверку в коде
+    db.add(Team(name="Night Wolves", captain_id=user.id))
+    db.commit()
+    db.add(Team(name="NIGHT WOLVES", captain_id=user.id))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
 
 
 def test_tournament_teams_returns_registered_teams(client, db, user) -> None:
