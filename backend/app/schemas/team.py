@@ -104,7 +104,13 @@ class TournamentTeamsOut(BaseModel):
     total: int
 
 
+class ManagedTeamMemberOut(TeamMemberOut):
+    # аватарка из Discord для экрана «Моя команда»; пусто у игроков без аккаунта
+    avatar_url: str | None
+
+
 class ManagedTeamOut(TeamOut):
+    members: list[ManagedTeamMemberOut]
     pending_invitations: int
     roster_ready: bool
     roster_locked: bool

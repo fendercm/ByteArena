@@ -10,7 +10,7 @@ from app.models.tournament_team import TournamentTeam
 from app.models.user import User
 from app.schemas.auth import UserMeOut
 from app.schemas.common import ErrorOut
-from app.schemas.team import ManagedTeamOut, MyTeamsOut, TeamMemberOut, TeamShort
+from app.schemas.team import ManagedTeamMemberOut, ManagedTeamOut, MyTeamsOut, TeamShort
 from app.schemas.user import TournamentProfileOut, UserProfileOut, UserSearchOut
 from app.services.team_roster import pending_count, roster_locked, roster_ready
 from app.services.tournament_result import get_tournament_result
@@ -107,9 +107,16 @@ def read_my_teams(user: CurrentUser, db: DbSession) -> MyTeamsOut:
         .order_by(Team.id)
     ).all()
     members: dict[int, list[TeamMember]] = {team.id: [] for team in teams}
+    avatars: dict[int, str | None] = {}
     if teams:
-        for member in db.scalars(select(TeamMember).where(TeamMember.team_id.in_(members))):
+        rows = db.execute(
+            select(TeamMember, User.avatar_url)
+            .outerjoin(User, User.id == TeamMember.user_id)
+            .where(TeamMember.team_id.in_(members))
+        )
+        for member, avatar_url in rows:
             members[member.team_id].append(member)
+            avatars[member.id] = avatar_url
     items = [
         ManagedTeamOut(
             id=team.id,
@@ -119,7 +126,12 @@ def read_my_teams(user: CurrentUser, db: DbSession) -> MyTeamsOut:
             roster_ready=roster_ready(db, team),
             roster_locked=roster_locked(db, team.id),
             members=[
-                TeamMemberOut(nickname=m.nickname, user_id=m.user_id, role=m.role)
+                ManagedTeamMemberOut(
+                    nickname=m.nickname,
+                    user_id=m.user_id,
+                    role=m.role,
+                    avatar_url=avatars[m.id],
+                )
                 for m in sorted(members[team.id], key=lambda m: (ROLE_ORDER[m.role], m.id))
             ],
         )

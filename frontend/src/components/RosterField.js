@@ -6,21 +6,25 @@ import TeamAvatar from "@/components/TeamAvatar";
 import { api } from "@/lib/api";
 import "./roster-field.css";
 
-export function PlayerAvatar({ player }) {
+const AVATAR_PX = { sm: 34, md: 40 };
+
+// Аватарка Discord, а если её нет или она не загрузилась — буквы ника.
+// size — как у TeamAvatar: "sm" (34px) или "md" (40px)
+export function PlayerAvatar({ player, size = "sm" }) {
   const [failed, setFailed] = useState(null);
   return player.avatar_url && player.avatar_url !== failed ? (
-    <span className="avatar avatar-sm" aria-hidden="true">
+    <span className={`avatar avatar-${size}`} aria-hidden="true">
       <Image
         src={player.avatar_url}
         alt=""
-        width={34}
-        height={34}
+        width={AVATAR_PX[size]}
+        height={AVATAR_PX[size]}
         unoptimized
         onError={() => setFailed(player.avatar_url)}
       />
     </span>
   ) : (
-    <TeamAvatar name={player.nickname} size="sm" />
+    <TeamAvatar name={player.nickname} size={size} />
   );
 }
 

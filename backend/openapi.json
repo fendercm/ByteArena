@@ -2269,6 +2269,53 @@
         ],
         "title": "InvitationPlayer"
       },
+      "ManagedTeamMemberOut": {
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "captain",
+              "main",
+              "sub"
+            ],
+            "title": "Role"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nickname",
+          "user_id",
+          "role",
+          "avatar_url"
+        ],
+        "title": "ManagedTeamMemberOut"
+      },
       "ManagedTeamOut": {
         "properties": {
           "id": {
@@ -2285,7 +2332,7 @@
           },
           "members": {
             "items": {
-              "$ref": "#/components/schemas/TeamMemberOut"
+              "$ref": "#/components/schemas/ManagedTeamMemberOut"
             },
             "type": "array",
             "title": "Members"

@@ -172,7 +172,11 @@ def test_my_teams_requires_login(client) -> None:
 
 
 def test_my_teams_lists_captained_and_joined_teams(logged_in, db, user) -> None:
-    other = User(discord_id="my-teams-other", nickname="Other")
+    other = User(
+        discord_id="my-teams-other",
+        nickname="Other",
+        avatar_url="https://cdn.discordapp.com/avatars/1/other.png",
+    )
     db.add(other)
     db.flush()
     mine = Team(name="Night Wolves", captain_id=user.id)
@@ -204,9 +208,14 @@ def test_my_teams_lists_captained_and_joined_teams(logged_in, db, user) -> None:
                 "roster_ready": False,
                 "roster_locked": False,
                 "members": [
-                    {"nickname": "Organizer", "user_id": user.id, "role": "captain"},
-                    {"nickname": "Main", "user_id": None, "role": "main"},
-                    {"nickname": "Sub", "user_id": None, "role": "sub"},
+                    {
+                        "nickname": "Organizer",
+                        "user_id": user.id,
+                        "role": "captain",
+                        "avatar_url": None,
+                    },
+                    {"nickname": "Main", "user_id": None, "role": "main", "avatar_url": None},
+                    {"nickname": "Sub", "user_id": None, "role": "sub", "avatar_url": None},
                 ],
             },
             {
@@ -217,8 +226,18 @@ def test_my_teams_lists_captained_and_joined_teams(logged_in, db, user) -> None:
                 "roster_ready": False,
                 "roster_locked": False,
                 "members": [
-                    {"nickname": "Other", "user_id": other.id, "role": "captain"},
-                    {"nickname": user.nickname, "user_id": user.id, "role": "main"},
+                    {
+                        "nickname": "Other",
+                        "user_id": other.id,
+                        "role": "captain",
+                        "avatar_url": "https://cdn.discordapp.com/avatars/1/other.png",
+                    },
+                    {
+                        "nickname": user.nickname,
+                        "user_id": user.id,
+                        "role": "main",
+                        "avatar_url": None,
+                    },
                 ],
             },
         ],

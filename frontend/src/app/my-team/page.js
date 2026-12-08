@@ -45,12 +45,14 @@ export default function MyTeamPage() {
   const rolePartners =
     team?.members.filter((member) => member.user_id !== null && member.role === roleChange?.role) ??
     [];
+  // Капитану показываем только приглашения без ответа: принявшие уже в составе,
+  // а отклонённые и отменённые места не занимают. Полная история остаётся в API.
+  const waiting = outgoing.filter((item) => item.status === "pending");
   const targetFull =
     roleChange &&
     team &&
     team.members.filter((member) => member.role === roleChange.role).length +
-      outgoing.filter((item) => item.role === roleChange.role && item.status === "pending")
-        .length >=
+      waiting.filter((item) => item.role === roleChange.role).length >=
       (roleChange.role === "main" ? 4 : 2);
 
   useEffect(() => {
@@ -346,7 +348,7 @@ export default function MyTeamPage() {
             <ul className="team-rows">
               {team.members.map((member, index) => (
                 <li className="team-row" key={`${member.user_id ?? "offline"}-${index}`}>
-                  <TeamAvatar name={member.nickname} />
+                  <PlayerAvatar player={member} size="md" />
                   <div className="team-row-text">
                     <strong>{member.nickname}</strong>
                     <span className="muted">
@@ -475,7 +477,12 @@ export default function MyTeamPage() {
                     </div>
                   </fieldset>
                 </form>
-                <h3>Отправленные приглашения</h3>
+                <h3>Ждут ответа</h3>
+                {!inviteError && !waiting.length && (
+                  <p className="muted">
+                    Нет приглашений без ответа. Принявшие игроки уже в составе выше.
+                  </p>
+                )}
                 {inviteError && (
                   <p className="error-message" role="alert">
                     Не удалось загрузить приглашения.{" "}
@@ -485,26 +492,24 @@ export default function MyTeamPage() {
                   </p>
                 )}
                 <ul className="team-rows">
-                  {outgoing.map((item) => (
+                  {waiting.map((item) => (
                     <li className="team-row" key={item.id}>
-                      <PlayerAvatar player={item.player} />
+                      <PlayerAvatar player={item.player} size="md" />
                       <div className="team-row-text">
                         <strong>{item.player.nickname}</strong>
                         <span className="muted">
                           {roles[item.role]} · {statuses[item.status]}
                         </span>
                       </div>
-                      {item.status === "pending" && (
-                        <button
-                          className="button button-secondary button-small"
-                          disabled={busy}
-                          onClick={() =>
-                            act(() => api.cancelInvitation(item.id), "Приглашение отменено")
-                          }
-                        >
-                          Отменить
-                        </button>
-                      )}
+                      <button
+                        className="button button-secondary button-small"
+                        disabled={busy}
+                        onClick={() =>
+                          act(() => api.cancelInvitation(item.id), "Приглашение отменено")
+                        }
+                      >
+                        Отменить
+                      </button>
                     </li>
                   ))}
                 </ul>
