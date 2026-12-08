@@ -48,7 +48,7 @@ pytest
 
 # фронтенд
 cd frontend
-npm run lint
+npm run lint && npm test
 ```
 
 ## Договорённости по API
