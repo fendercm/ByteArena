@@ -390,6 +390,13 @@ a.member-tile:hover {
   border-radius: 24px;
   font-size: 52px;
 }
+.player-avatar {
+  position: relative;
+  overflow: hidden;
+}
+.player-avatar img {
+  object-fit: cover;
+}
 .player-card-text {
   display: flex;
   flex-direction: column;

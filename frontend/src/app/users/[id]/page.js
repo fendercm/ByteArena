@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { use, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { BrandMark } from "@/components/Brand";
@@ -9,6 +10,24 @@ import TeamAvatar from "@/components/TeamAvatar";
 import { getUserProfile } from "@/lib/api";
 import { resultText } from "@/lib/results";
 import "@/app/profiles.css";
+
+function ProfileAvatar({ user }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  if (!user.avatar_url || user.avatar_url === failedUrl)
+    return <TeamAvatar name={user.nickname} size="xl" accent letters={1} />;
+  return (
+    <span className="avatar avatar-xl avatar-accent player-avatar" aria-hidden="true">
+      <Image
+        src={user.avatar_url}
+        alt=""
+        fill
+        sizes="120px"
+        unoptimized
+        onError={() => setFailedUrl(user.avatar_url)}
+      />
+    </span>
+  );
+}
 
 function ResultBadge({ tournament }) {
   const { kind, text } = resultText(tournament);
@@ -60,7 +79,7 @@ export default function UserPage({ params }) {
   return (
     <section className="profile-page player-page">
       <aside className="player-card">
-        <TeamAvatar name={user.nickname} size="xl" accent letters={1} />
+        <ProfileAvatar user={user} />
         <div className="player-card-text">
           {mine && <span className="role-chip">Это ваш профиль</span>}
           <h1 className="identity-title">{user.nickname}</h1>
