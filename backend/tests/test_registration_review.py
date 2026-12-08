@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.security import ACCESS_TOKEN_COOKIE, create_access_token
 from app.models import Team, TeamMember, Tournament, TournamentTeam, User
 
 
@@ -148,12 +149,23 @@ def test_replaced_application_through_public_api(
             "/teams",
             json={
                 "name": f"{label} team",
-                "members": [
-                    {"nickname": f"{label} Player {index}", "role": "main"} for index in range(4)
-                ],
             },
         )
         assert team.status_code == 201
+        for index in range(4):
+            player = User(discord_id=f"{label}-{index}", nickname=f"{label}Player{index}")
+            db.add(player)
+            db.commit()
+            invitation = logged_in.post(
+                f"/teams/{team.json()['id']}/invitations", json={"user_id": player.id}
+            )
+            assert invitation.status_code == 201
+            logged_in.cookies.set(ACCESS_TOKEN_COOKIE, create_access_token(player.id))
+            accepted = logged_in.patch(
+                f"/team-invitations/{invitation.json()['id']}", json={"status": "accepted"}
+            )
+            assert accepted.status_code == 200
+            logged_in.cookies.set(ACCESS_TOKEN_COOKIE, create_access_token(user.id))
         response = logged_in.post(
             f"/tournaments/{cup.id}/registrations", json={"team_id": team.json()["id"]}
         )

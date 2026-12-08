@@ -9,6 +9,17 @@ const { api, ApiError, fieldErrors, formatDate } = await import(
 );
 const originalFetch = globalThis.fetch;
 
+test("captain role changes send the new role and optional swap player", async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/teams/7/members/12");
+    assert.equal(options.method, "PATCH");
+    assert.equal(options.credentials, "include");
+    assert.deepEqual(JSON.parse(options.body), { role: "sub", swap_user_id: 15 });
+    return new Response(null, { status: 204 });
+  };
+  assert.equal(await api.changeTeamMemberRole(7, 12, { role: "sub", swap_user_id: 15 }), null);
+});
+
 afterEach(() => {
   globalThis.fetch = originalFetch;
 });

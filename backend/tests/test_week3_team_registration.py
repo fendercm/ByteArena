@@ -18,10 +18,19 @@ def player(db):
 
 
 @pytest.fixture
-def roster(player):
+def roster(player, db):
+    others = [
+        User(discord_id=f"roster-{nickname}", nickname=nickname)
+        for nickname in ("Petya", "Mira", "Nova")
+    ]
+    db.add_all(others)
+    db.commit()
     return [
         {"nickname": player.nickname, "user_id": player.id, "role": "main"},
-        *[{"nickname": nickname, "role": "main"} for nickname in ("Petya", "Mira", "Nova")],
+        *[
+            {"nickname": account.nickname, "user_id": account.id, "role": "main"}
+            for account in others
+        ],
     ]
 
 
@@ -40,6 +49,8 @@ def seed_team(db, captain, name, player=None):
         db.add(
             TeamMember(team_id=team.id, nickname=player.nickname, user_id=player.id, role="main")
         )
+    for i in range(3 if player else 4):
+        db.add(TeamMember(team_id=team.id, nickname=f"{name} Main {i}", role="main"))
     db.flush()
     return team
 
@@ -68,17 +79,23 @@ def assert_denied(response, status, detail):
     assert detail in response.json()["detail"]
 
 
-def test_mixed_team_with_two_substitutes(logged_in, roster, user, player):
-    roster += [{"nickname": nickname, "role": "sub"} for nickname in ("Echo", "Flash")]
+def test_players_receive_invitations_instead_of_joining_immediately(
+    logged_in, roster, user, player, db
+):
+    subs = [User(discord_id=f"sub-{name}", nickname=name) for name in ("Echo", "Flash")]
+    db.add_all(subs)
+    db.commit()
+    roster += [
+        {"nickname": account.nickname, "user_id": account.id, "role": "sub"} for account in subs
+    ]
     response = create_team(logged_in, roster)
     assert response.status_code == 201
     body = response.json()
     assert body["captain_id"] == user.id
-    assert len(body["members"]) == 7
-    assert any(member["user_id"] == player.id for member in body["members"])
-    assert any(
-        member["nickname"] == "Petya" and member["user_id"] is None for member in body["members"]
-    )
+    assert len(body["members"]) == 1
+    invites = logged_in.get(f"/teams/{body['id']}/invitations").json()
+    assert invites["total"] == 6
+    assert any(invite["player"]["id"] == player.id for invite in invites["items"])
 
 
 def test_team_requires_four_main_players(logged_in, roster):

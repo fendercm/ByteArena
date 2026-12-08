@@ -171,7 +171,7 @@ def test_my_teams_requires_login(client) -> None:
     assert client.get("/me/teams").status_code == 401
 
 
-def test_my_teams_lists_only_teams_where_i_am_captain(logged_in, db, user) -> None:
+def test_my_teams_lists_captained_and_joined_teams(logged_in, db, user) -> None:
     other = User(discord_id="my-teams-other", nickname="Other")
     db.add(other)
     db.flush()
@@ -184,7 +184,7 @@ def test_my_teams_lists_only_teams_where_i_am_captain(logged_in, db, user) -> No
             TeamMember(team_id=mine.id, nickname="Sub", role="sub"),
             TeamMember(team_id=mine.id, user_id=user.id, nickname=user.nickname, role="captain"),
             TeamMember(team_id=mine.id, nickname="Main", role="main"),
-            # в чужой команде я игрок, но не капитан: заявку от неё подать не могу
+            # Команда видна участнику; подавать заявку от неё всё равно может только капитан.
             TeamMember(team_id=foreign.id, user_id=other.id, nickname="Other", role="captain"),
             TeamMember(team_id=foreign.id, user_id=user.id, nickname=user.nickname, role="main"),
         ]
@@ -200,12 +200,27 @@ def test_my_teams_lists_only_teams_where_i_am_captain(logged_in, db, user) -> No
                 "id": mine.id,
                 "name": "Night Wolves",
                 "captain_id": user.id,
+                "pending_invitations": 0,
+                "roster_ready": False,
+                "roster_locked": False,
                 "members": [
                     {"nickname": "Organizer", "user_id": user.id, "role": "captain"},
                     {"nickname": "Main", "user_id": None, "role": "main"},
                     {"nickname": "Sub", "user_id": None, "role": "sub"},
                 ],
-            }
+            },
+            {
+                "id": foreign.id,
+                "name": "Foreign",
+                "captain_id": other.id,
+                "pending_invitations": 0,
+                "roster_ready": False,
+                "roster_locked": False,
+                "members": [
+                    {"nickname": "Other", "user_id": other.id, "role": "captain"},
+                    {"nickname": user.nickname, "user_id": user.id, "role": "main"},
+                ],
+            },
         ],
-        "total": 1,
+        "total": 2,
     }

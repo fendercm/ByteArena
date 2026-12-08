@@ -1,0 +1,143 @@
+.team-workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.my-teams .panel {
+  min-width: 0;
+}
+.my-teams h2 {
+  margin-top: 0;
+}
+.team-picker {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+}
+.team-pick {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  text-align: left;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  background: var(--color-inset);
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 0;
+}
+.team-pick.is-selected {
+  border-color: var(--color-accent);
+  background: var(--glow-soft);
+}
+.team-pick > span:last-child,
+.team-row-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-rows {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.team-row-text {
+  flex: 1;
+}
+.team-row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.create-team-form {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+.team-details-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.invite-player-form {
+  padding: 20px 0;
+}
+.invite-player-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.invite-player-form legend {
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+.invite-player-form .form-row {
+  align-items: end;
+}
+.invitation-banner {
+  border-color: var(--color-accent);
+}
+.role-change-form {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-inset);
+}
+.role-change-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.role-change-form legend {
+  font-weight: 800;
+}
+.role-change-form select {
+  width: 100%;
+  padding: 12px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.create-team-form input,
+.invite-player-form input,
+.invite-player-form select {
+  width: 100%;
+  min-width: 0;
+  color: var(--color-text);
+  background: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 12px;
+  font: inherit;
+}
+@media (max-width: 760px) {
+  .team-workspace {
+    grid-template-columns: 1fr;
+  }
+  .team-row {
+    flex-wrap: wrap;
+  }
+  .team-row-actions {
+    width: 100%;
+  }
+  .team-row .button {
+    white-space: normal;
+  }
+}

@@ -4,6 +4,7 @@ from sqlalchemy import case, func, select
 from app.auth.dependencies import CurrentUser
 from app.db import DbSession
 from app.models.team import Team
+from app.models.team_invitation import TeamInvitation
 from app.models.team_member import TeamMember
 from app.models.tournament import Tournament
 from app.models.tournament_team import TournamentTeam
@@ -22,6 +23,7 @@ from app.schemas.team import (
     TournamentTeamsOut,
 )
 from app.services.registration import conflicting_player
+from app.services.team_roster import ensure_ready
 from app.services.tournament_result import TournamentResult, get_tournament_result
 
 router = APIRouter(prefix="/teams", tags=["teams"])
@@ -34,7 +36,10 @@ tournaments_router = APIRouter(prefix="/tournaments", tags=["tournaments"])
     response_model=TeamOut,
     status_code=201,
     summary="Создать команду",
-    description="Создаёт команду; капитаном становится вошедший пользователь.",
+    description=(
+        "Создаёт команду с капитаном. Переданные игроки получают приглашения "
+        "и вступают после принятия."
+    ),
     responses={
         400: {
             "model": ErrorOut,
@@ -59,7 +64,7 @@ tournaments_router = APIRouter(prefix="/tournaments", tags=["tournaments"])
     },
 )
 def create_team(team_in: TeamCreate, user: CurrentUser, db: DbSession) -> TeamOut:
-    """Сохранить команду и состав; ник зарегистрированного игрока брать из его профиля."""
+    """Создать команду с капитаном, остальным отправить приглашения."""
     captain_nickname = user.nickname.casefold()
     seen_nicknames: set[str] = set()
     members: list[TeamMember] = []
@@ -109,9 +114,14 @@ def create_team(team_in: TeamCreate, user: CurrentUser, db: DbSession) -> TeamOu
         nickname=user.nickname,
         role="captain",
     )
-    for member in members:
-        member.team_id = team.id
-    db.add_all([captain, *members])
+    # Участники появятся в составе только после принятия приглашения.
+    db.add(captain)
+    db.add_all(
+        [
+            TeamInvitation(team_id=team.id, user_id=member.user_id, role=member.role)
+            for member in members
+        ]
+    )
     db.commit()
     db.refresh(team)
 
@@ -121,10 +131,6 @@ def create_team(team_in: TeamCreate, user: CurrentUser, db: DbSession) -> TeamOu
         captain_id=team.captain_id,
         members=[
             TeamMemberOut(nickname=captain.nickname, user_id=captain.user_id, role=captain.role),
-            *[
-                TeamMemberOut(nickname=member.nickname, user_id=member.user_id, role=member.role)
-                for member in members
-            ],
         ],
     )
 
@@ -315,7 +321,7 @@ def register_team_for_tournament(
     if tournament.status != "registration":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Регистрация закрыта")
 
-    team = db.get(Team, reg_in.team_id)
+    team = db.get(Team, reg_in.team_id, with_for_update=True)
     if team is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Команда не найдена")
     if team.captain_id != user.id:
@@ -356,6 +362,7 @@ def register_team_for_tournament(
             detail=f"Игрок {conflict_nickname} уже заявлен в другой команде",
         )
 
+    ensure_ready(db, team)
     registration = TournamentTeam(
         tournament_id=tournament_id,
         team_id=reg_in.team_id,

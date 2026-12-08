@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
-import { discordLoginUrl } from "@/lib/auth";
 
 // props (className, aria-current, onClick) передаются ссылке как есть: шапка и мобильное меню
 // оформляют её по-своему
 export default function MyTeamLink({ children = "Моя команда", ...props }) {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
 
   // Пока проверяем вход, ссылка никуда не ведёт, чтобы не запустить вход повторно.
   if (loading)
@@ -17,20 +16,9 @@ export default function MyTeamLink({ children = "Моя команда", ...prop
       </a>
     );
 
-  // /me отдаёт команду игрока; без команды — страница с объяснением, как её завести
-  if (user) {
-    const href = user.team ? `/teams/${user.team.id}` : "/my-team";
-    return (
-      <Link href={href} {...props}>
-        {children}
-      </Link>
-    );
-  }
-
-  // Адрес бэка, а не страница Next: обычная ссылка, без prefetch через Link.
   return (
-    <a href={discordLoginUrl} {...props}>
+    <Link href="/my-team" {...props}>
       {children}
-    </a>
+    </Link>
   );
 }

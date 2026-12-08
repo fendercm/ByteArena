@@ -117,8 +117,8 @@ export default function UserPage({ params }) {
             <p className="muted">
               {mine
                 ? "Вы ещё не играли в турнирах."
-                : "Ещё не играл в турнирах. Капитан может добавить игрока в состав при заявке."}{" "}
-              <Link className="text-link" href="/">
+                : "Ещё не играл в турнирах. Капитан может пригласить игрока в команду."}{" "}
+              <Link className="text-link" href={mine ? "/my-team" : "/"}>
                 {mine ? "Собрать команду и подать заявку →" : "Ближайшие турниры →"}
               </Link>
             </p>
