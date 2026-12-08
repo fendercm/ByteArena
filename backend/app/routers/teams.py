@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
 from app.db import DbSession
@@ -29,6 +31,13 @@ from app.services.tournament_result import TournamentResult, get_tournament_resu
 router = APIRouter(prefix="/teams", tags=["teams"])
 
 tournaments_router = APIRouter(prefix="/tournaments", tags=["tournaments"])
+
+TEAM_NAME_TAKEN = "Команда с таким названием уже есть"
+
+
+def team_name_taken(db: Session, name: str) -> bool:
+    """Название занято без учёта регистра; та же проверка, что у индекса uq_teams_name_lower."""
+    return db.scalar(select(Team.id).where(func.lower(Team.name) == name.lower())) is not None
 
 
 @router.post(
@@ -61,6 +70,15 @@ tournaments_router = APIRouter(prefix="/tournaments", tags=["tournaments"])
         },
         401: {"model": ErrorOut, "description": "Сначала войдите через Discord"},
         404: {"model": ErrorOut, "description": "Указанный игрок не найден"},
+        409: {
+            "model": ErrorOut,
+            "description": "Команда с таким названием уже есть (регистр не учитывается)",
+            "content": {
+                "application/json": {
+                    "example": {"detail": TEAM_NAME_TAKEN},
+                }
+            },
+        },
     },
 )
 def create_team(team_in: TeamCreate, user: CurrentUser, db: DbSession) -> TeamOut:
@@ -104,9 +122,21 @@ def create_team(team_in: TeamCreate, user: CurrentUser, db: DbSession) -> TeamOu
             )
         )
 
+    if team_name_taken(db, team_in.name):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TEAM_NAME_TAKEN)
+
     team = Team(name=team_in.name, captain_id=user.id)
     db.add(team)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # Два запроса с одним названием прошли проверку одновременно: второй остановит индекс
+        db.rollback()
+        if team_name_taken(db, team_in.name):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=TEAM_NAME_TAKEN
+            ) from None
+        raise
 
     captain = TeamMember(
         team_id=team.id,

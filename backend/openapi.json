@@ -1034,6 +1034,19 @@
               }
             }
           },
+          "409": {
+            "description": "Команда с таким названием уже есть (регистр не учитывается)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Команда с таким названием уже есть"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
